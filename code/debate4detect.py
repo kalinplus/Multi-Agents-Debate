@@ -1,0 +1,284 @@
+"""
+MAD: Multi-Agent Debate with Large Language Models - AI Text Detection
+Copyright (C) 2023  The MAD Team
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""
+
+
+import os
+import sys
+import json
+import argparse
+from dotenv import load_dotenv
+from langcodes import Language
+from datetime import datetime
+from tqdm import tqdm
+
+from dataloader import DataLoader
+
+from utils.agent import Agent
+
+
+NAME_LIST = [
+    "Affirmative side",
+    "Negative side",
+    "Moderator",
+]
+
+
+class DebatePlayer(Agent):
+    def __init__(self, model_name: str, name: str, temperature: float, openai_api_key: str, sleep_time: float, base_url: str = None) -> None:
+        super(DebatePlayer, self).__init__(model_name, name, temperature, sleep_time, base_url)
+        self.openai_api_key = openai_api_key
+
+
+class DetectionDebate:
+    def __init__(self,
+            model_name: str = 'gpt-5.1',
+            temperature: float = 0,
+            num_players: int = 3,
+            save_file_dir: str = None,
+            openai_api_key: str = None,
+            prompts_path: str = None,
+            max_round: int = 3,
+            sleep_time: float = 0,
+            base_url: str = None
+        ) -> None:
+        self.model_name = model_name
+        self.temperature = temperature
+        self.num_players = num_players
+        self.save_file_dir = save_file_dir
+        self.openai_api_key = openai_api_key
+        self.max_round = max_round
+        self.sleep_time = sleep_time
+        self.base_url = base_url
+
+        now = datetime.now()
+        current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
+        self.save_file = {
+            'start_time': current_time,
+            'end_time': '',
+            'model_name': model_name,
+            'temperature': temperature,
+            'num_players': num_players,
+            'success': False,
+            'source_text': '',
+            'true_label': '',
+            'base_verdict': '',
+            'verdict': '',
+            'confidence': 0.0,
+            'Reason': '',
+            'Supported Side': '',
+            'players': {},
+        }
+        prompts = json.load(open(prompts_path))
+        self.save_file.update(prompts)
+        self.init_prompt()
+
+        if self.save_file['base_verdict'] == "":
+            self.create_base()
+
+        self.creat_agents()
+        self.init_agents()
+
+    def init_prompt(self):
+        def prompt_replace(key):
+            self.save_file[key] = self.save_file[key].replace("##source_text##", self.save_file["source_text"])
+        prompt_replace("base_prompt")
+        prompt_replace("player_meta_prompt")
+        prompt_replace("moderator_meta_prompt")
+        prompt_replace("affirmative_prompt")
+        prompt_replace("negative_prompt")
+        prompt_replace("judge_prompt_last2")
+
+    def create_base(self):
+        print(f"\n===== Base Analysis =====\n{self.save_file['base_prompt']}\n")
+        agent = DebatePlayer(model_name=self.model_name, name='Baseline', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url)
+        agent.add_event(self.save_file['base_prompt'])
+        base_response = agent.ask()
+        agent.add_memory(base_response)
+        try:
+            base_result = eval(base_response)
+            self.save_file['base_verdict'] = base_result.get('verdict', '')
+            self.save_file['confidence'] = base_result.get('confidence', 0.0)
+        except Exception:
+            self.save_file['base_verdict'] = base_response
+        self.save_file['players'][agent.name] = agent.memory_lst
+
+    def creat_agents(self):
+        self.players = [
+            DebatePlayer(model_name=self.model_name, name=name, temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url) for name in NAME_LIST
+        ]
+        self.affirmative = self.players[0]
+        self.negative = self.players[1]
+        self.moderator = self.players[2]
+
+    def init_agents(self):
+        self.affirmative.set_meta_prompt(self.save_file['player_meta_prompt'])
+        self.negative.set_meta_prompt(self.save_file['player_meta_prompt'])
+        self.moderator.set_meta_prompt(self.save_file['moderator_meta_prompt'])
+
+        print(f"===== Debate Round-1 =====\n")
+        self.affirmative.add_event(self.save_file['affirmative_prompt'])
+        self.aff_ans = self.affirmative.ask()
+        self.affirmative.add_memory(self.aff_ans)
+
+        self.negative.add_event(self.save_file['negative_prompt'].replace('##aff_ans##', self.aff_ans))
+        self.neg_ans = self.negative.ask()
+        self.negative.add_memory(self.neg_ans)
+
+        self.moderator.add_event(self.save_file['moderator_prompt'].replace('##aff_ans##', self.aff_ans).replace('##neg_ans##', self.neg_ans).replace('##round##', 'first'))
+        self.mod_ans = self.moderator.ask()
+        self.moderator.add_memory(self.mod_ans)
+        self.mod_ans = eval(self.mod_ans)
+
+    def round_dct(self, num: int):
+        dct = {
+            1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth'
+        }
+        return dct[num]
+
+    def save_file_to_json(self, id):
+        now = datetime.now()
+        current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
+        save_file_path = os.path.join(self.save_file_dir, f"{id}.json")
+
+        self.save_file['end_time'] = current_time
+        json_str = json.dumps(self.save_file, ensure_ascii=False, indent=4)
+        with open(save_file_path, 'w') as f:
+            f.write(json_str)
+
+    def run(self):
+        for round in range(self.max_round - 1):
+            if self.mod_ans["verdict"] != '':
+                break
+            else:
+                print(f"===== Debate Round-{round+2} =====\n")
+                self.affirmative.add_event(self.save_file['debate_prompt'].replace('##oppo_ans##', self.neg_ans))
+                self.aff_ans = self.affirmative.ask()
+                self.affirmative.add_memory(self.aff_ans)
+
+                self.negative.add_event(self.save_file['debate_prompt'].replace('##oppo_ans##', self.aff_ans))
+                self.neg_ans = self.negative.ask()
+                self.negative.add_memory(self.neg_ans)
+
+                self.moderator.add_event(self.save_file['moderator_prompt'].replace('##aff_ans##', self.aff_ans).replace('##neg_ans##', self.neg_ans).replace('##round##', self.round_dct(round+2)))
+                self.mod_ans = self.moderator.ask()
+                self.moderator.add_memory(self.mod_ans)
+                self.mod_ans = eval(self.mod_ans)
+
+        if self.mod_ans["verdict"] != '':
+            self.save_file.update(self.mod_ans)
+            self.save_file['success'] = True
+        else:
+            judge_player = DebatePlayer(model_name=self.model_name, name='Judge', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url)
+            aff_ans = self.affirmative.memory_lst[2]['content']
+            neg_ans = self.negative.memory_lst[2]['content']
+
+            judge_player.set_meta_prompt(self.save_file['moderator_meta_prompt'])
+
+            judge_player.add_event(self.save_file['judge_prompt_last1'].replace('##aff_ans##', aff_ans).replace('##neg_ans##', neg_ans))
+            ans = judge_player.ask()
+            judge_player.add_memory(ans)
+
+            judge_player.add_event(self.save_file['judge_prompt_last2'])
+            ans = judge_player.ask()
+            judge_player.add_memory(ans)
+
+            ans = eval(ans)
+            if ans.get("verdict", '') != '':
+                self.save_file['success'] = True
+            self.save_file.update(ans)
+            self.players.append(judge_player)
+
+        for player in self.players:
+            self.save_file['players'][player.name] = player.memory_lst
+
+
+def parse_args():
+    parser = argparse.ArgumentParser("", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+
+    parser.add_argument("-d", "--data-source", type=str, default="test_raid", help="Dataset name for DataLoader")
+    parser.add_argument("-o", "--output-root", type=str, default="output", help="Output root directory")
+    parser.add_argument("-n", "--max-samples", type=int, default=-1, help="Max samples to process (-1 for all)")
+    parser.add_argument("-k", "--api-key", type=str, default=None, help="OpenAI api key (fallback: OPENAI_API_KEY env)")
+    parser.add_argument("-m", "--model-name", type=str, default="gpt-5.1", help="Model name")
+    parser.add_argument("-t", "--temperature", type=float, default=0, help="Sampling temperature")
+    parser.add_argument("-b", "--base-url", type=str, default=None, help="Custom base url (fallback: OPENAI_BASE_URL env)")
+    parser.add_argument("--max-round", type=int, default=3, help="Maximum debate rounds")
+
+    return parser.parse_args()
+
+
+if __name__ == "__main__":
+    current_script_path = os.path.abspath(__file__)
+    MAD_path = current_script_path.rsplit("/", 2)[0]
+    load_dotenv(os.path.join(MAD_path, ".env"))
+
+    args = parse_args()
+    openai_api_key = args.api_key or os.environ.get("OPENAI_API_KEY")
+    base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
+
+    config = json.load(open(f"{MAD_path}/code/utils/config4detect.json", "r"))
+
+    loader = DataLoader(args.data_source)
+    data, n_samples = loader.load(max_samples=args.max_samples)
+
+    all_texts = []
+    all_labels = []
+    for text in data["original"]:
+        all_texts.append(text)
+        all_labels.append("human")
+    for text in data["sampled"]:
+        all_texts.append(text)
+        all_labels.append("ai")
+
+    # build output path: <output_root>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
+    param_dir = f"{args.model_name}_{args.data_source}_round{args.max_round}"
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    save_file_dir = os.path.join(args.output_root, param_dir, timestamp)
+    os.makedirs(save_file_dir, exist_ok=True)
+    print(f"Output dir: {save_file_dir}")
+
+    correct = 0
+    total = 0
+
+    for id, (text, label) in enumerate(tqdm(zip(all_texts, all_labels), total=len(all_texts))):
+        prompts_path = f"{save_file_dir}/{id}-config.json"
+
+        config['source_text'] = text
+        config['true_label'] = label
+        config['base_verdict'] = ""
+
+        with open(prompts_path, 'w') as file:
+            json.dump(config, file, ensure_ascii=False, indent=4)
+
+        debate = DetectionDebate(model_name=args.model_name, save_file_dir=save_file_dir, num_players=3, openai_api_key=openai_api_key, prompts_path=prompts_path, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round)
+        debate.run()
+        debate.save_file_to_json(id)
+
+        verdict = debate.save_file.get('verdict', '')
+        pred = ''
+        if verdict == 'AI_GENERATED':
+            pred = 'ai'
+        elif verdict == 'HUMAN_WRITTEN':
+            pred = 'human'
+        if pred == label:
+            correct += 1
+        total += 1
+        print(f"[{id}] true={label}, pred={pred}, verdict={verdict}, running acc={correct}/{total}={correct/total:.2%}")
+
+    print(f"\n===== Final Results =====")
+    print(f"Accuracy: {correct}/{total} = {correct/total:.2%}")
