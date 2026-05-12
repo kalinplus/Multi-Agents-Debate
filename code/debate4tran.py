@@ -23,6 +23,7 @@ import random
 # random.seed(0)
 import argparse
 from langcodes import Language
+from dotenv import load_dotenv
 from utils.agent import Agent
 from datetime import datetime
 from tqdm import tqdm
@@ -35,7 +36,7 @@ NAME_LIST=[
 ]
 
 class DebatePlayer(Agent):
-    def __init__(self, model_name: str, name: str, temperature:float, openai_api_key: str, sleep_time: float) -> None:
+    def __init__(self, model_name: str, name: str, temperature:float, openai_api_key: str, sleep_time: float, base_url: str=None) -> None:
         """Create a player in the debate
 
         Args:
@@ -44,21 +45,23 @@ class DebatePlayer(Agent):
             temperature (float): higher values make the output more random, while lower values make it more focused and deterministic
             openai_api_key (str): As the parameter name suggests
             sleep_time (float): sleep because of rate limits
+            base_url (str): custom base url for openai api
         """
-        super(DebatePlayer, self).__init__(model_name, name, temperature, sleep_time)
+        super(DebatePlayer, self).__init__(model_name, name, temperature, sleep_time, base_url)
         self.openai_api_key = openai_api_key
 
 
 class Debate:
     def __init__(self,
-            model_name: str='gpt-3.5-turbo', 
-            temperature: float=0, 
-            num_players: int=3, 
+            model_name: str='gpt-5.1',
+            temperature: float=0,
+            num_players: int=3,
             save_file_dir: str=None,
             openai_api_key: str=None,
             prompts_path: str=None,
             max_round: int=3,
-            sleep_time: float=0
+            sleep_time: float=0,
+            base_url: str=None
         ) -> None:
         """Create a debate
 
@@ -71,6 +74,7 @@ class Debate:
             prompts_path (str): prompts path (json file)
             max_round (int): maximum Rounds of Debate
             sleep_time (float): sleep because of rate limits
+            base_url (str): custom base url for openai api
         """
 
         self.model_name = model_name
@@ -80,6 +84,7 @@ class Debate:
         self.openai_api_key = openai_api_key
         self.max_round = max_round
         self.sleep_time = sleep_time
+        self.base_url = base_url
 
         # init save file
         now = datetime.now()
@@ -123,7 +128,7 @@ class Debate:
 
     def create_base(self):
         print(f"\n===== Translation Task =====\n{self.save_file['base_prompt']}\n")
-        agent = DebatePlayer(model_name=self.model_name, name='Baseline', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time)
+        agent = DebatePlayer(model_name=self.model_name, name='Baseline', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url)
         agent.add_event(self.save_file['base_prompt'])
         base_translation = agent.ask()
         agent.add_memory(base_translation)
@@ -134,7 +139,7 @@ class Debate:
     def creat_agents(self):
         # creates players
         self.players = [
-            DebatePlayer(model_name=self.model_name, name=name, temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time) for name in NAME_LIST
+            DebatePlayer(model_name=self.model_name, name=name, temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url) for name in NAME_LIST
         ]
         self.affirmative = self.players[0]
         self.negative = self.players[1]
@@ -235,7 +240,7 @@ class Debate:
 
         # ultimate deadly technique.
         else:
-            judge_player = DebatePlayer(model_name=self.model_name, name='Judge', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time)
+            judge_player = DebatePlayer(model_name=self.model_name, name='Judge', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url)
             aff_ans = self.affirmative.memory_lst[2]['content']
             neg_ans = self.negative.memory_lst[2]['content']
 
@@ -268,19 +273,22 @@ def parse_args():
     parser.add_argument("-i", "--input-file", type=str, required=True, help="Input file path")
     parser.add_argument("-o", "--output-dir", type=str, required=True, help="Output file dir")
     parser.add_argument("-lp", "--lang-pair", type=str, required=True, help="Language pair")
-    parser.add_argument("-k", "--api-key", type=str, required=True, help="OpenAI api key")
+    parser.add_argument("-k", "--api-key", type=str, default=None, help="OpenAI api key (fallback: OPENAI_API_KEY env)")
     parser.add_argument("-m", "--model-name", type=str, default="gpt-3.5-turbo", help="Model name")
     parser.add_argument("-t", "--temperature", type=float, default=0, help="Sampling temperature")
+    parser.add_argument("-b", "--base-url", type=str, default=None, help="Custom base url (fallback: OPENAI_BASE_URL env)")
 
     return parser.parse_args()
 
 
 if __name__ == "__main__":
-    args = parse_args()
-    openai_api_key = args.api_key
-
     current_script_path = os.path.abspath(__file__)
     MAD_path = current_script_path.rsplit("/", 2)[0]
+    load_dotenv(os.path.join(MAD_path, ".env"))
+
+    args = parse_args()
+    openai_api_key = args.api_key or os.environ.get("OPENAI_API_KEY")
+    base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
 
     src_lng, tgt_lng = args.lang_pair.split('-')
     src_full = Language.make(language=src_lng).display_name()
@@ -310,7 +318,7 @@ if __name__ == "__main__":
         with open(prompts_path, 'w') as file:
             json.dump(config, file, ensure_ascii=False, indent=4)
 
-        debate = Debate(save_file_dir=save_file_dir, num_players=3, openai_api_key=openai_api_key, prompts_path=prompts_path, temperature=0, sleep_time=0)
+        debate = Debate(model_name=args.model_name, save_file_dir=save_file_dir, num_players=3, openai_api_key=openai_api_key, prompts_path=prompts_path, temperature=0, sleep_time=0, base_url=base_url)
         debate.run()
         debate.save_file_to_json(id)
 

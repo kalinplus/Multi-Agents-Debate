@@ -1,3 +1,4 @@
+import os
 import openai
 import backoff
 import time
@@ -6,10 +7,12 @@ from openai.error import RateLimitError, APIError, ServiceUnavailableError, APIC
 from .openai_utils import OutOfQuotaException, AccessTerminatedException
 from .openai_utils import num_tokens_from_string, model2max_context
 
-support_models = ['gpt-3.5-turbo', 'gpt-3.5-turbo-0301', 'gpt-4', 'gpt-4-0314']
+DEBUG = os.environ.get("MAD_DEBUG", "").lower() in ("1", "true", "yes")
+
+support_models = ['gpt-3.5-turbo', 'gpt-3.5-turbo-0301', 'gpt-4', 'gpt-4-0314', 'gpt-5', 'gpt-5.1']
 
 class Agent:
-    def __init__(self, model_name: str, name: str, temperature: float, sleep_time: float=0) -> None:
+    def __init__(self, model_name: str, name: str, temperature: float, sleep_time: float=0, base_url: str=None) -> None:
         """Create an agent
 
         Args:
@@ -17,15 +20,17 @@ class Agent:
             name (str): name of this agent
             temperature (float): higher values make the output more random, while lower values make it more focused and deterministic
             sleep_time (float): sleep because of rate limits
+            base_url (str): custom base url for openai api
         """
         self.model_name = model_name
         self.name = name
         self.temperature = temperature
         self.memory_lst = []
         self.sleep_time = sleep_time
+        self.base_url = base_url
 
-    @backoff.on_exception(backoff.expo, (RateLimitError, APIError, ServiceUnavailableError, APIConnectionError), max_tries=20)
-    def query(self, messages: "list[dict]", max_tokens: int, api_key: str, temperature: float) -> str:
+    @backoff.on_exception(backoff.expo, (RateLimitError, APIError, ServiceUnavailableError, APIConnectionError), max_tries=20, on_backoff=lambda details: print(f"[DEBUG] {details.get('exception', '')}") if DEBUG else None)
+    def query(self, messages: "list[dict]", max_tokens: int, api_key: str, temperature: float, base_url: str=None) -> str:
         """make a query
 
         Args:
@@ -33,6 +38,7 @@ class Agent:
             max_tokens (int): max token in api call
             api_key (str): openai api key
             temperature (float): sampling temperature
+            base_url (str): custom base url for openai api
 
         Raises:
             OutOfQuotaException: the apikey has out of quota
@@ -43,6 +49,9 @@ class Agent:
         """
         time.sleep(self.sleep_time)
         assert self.model_name in support_models, f"Not support {self.model_name}. Choices: {support_models}"
+        _base_url = base_url or self.base_url
+        if DEBUG:
+            print(f"[DEBUG] {self.name} calling API: model={self.model_name}, base_url={_base_url}, max_tokens={max_tokens}, temperature={temperature}")
         try:
             if self.model_name in support_models:
                 response = openai.ChatCompletion.create(
@@ -51,8 +60,11 @@ class Agent:
                     temperature=temperature,
                     max_tokens=max_tokens,
                     api_key=api_key,
+                    api_base=_base_url,
                 )
                 gen = response['choices'][0]['message']['content']
+            if DEBUG:
+                print(f"[DEBUG] {self.name} API response ({len(gen)} chars): {gen[:200]}")
             return gen
 
         except RateLimitError as e:
@@ -93,8 +105,10 @@ class Agent:
 
         Args:
         """
-        # query
-        num_context_token = sum([num_tokens_from_string(m["content"], self.model_name) for m in self.memory_lst])
-        max_token = model2max_context[self.model_name] - num_context_token
-        return self.query(self.memory_lst, max_token, api_key=self.openai_api_key, temperature=temperature if temperature else self.temperature)
+        if self.model_name in model2max_context:
+            num_context_token = sum([num_tokens_from_string(m["content"], self.model_name) for m in self.memory_lst])
+            max_token = model2max_context[self.model_name] - num_context_token
+        else:
+            max_token = None
+        return self.query(self.memory_lst, max_token, api_key=self.openai_api_key, temperature=temperature if temperature else self.temperature, base_url=self.base_url)
 
