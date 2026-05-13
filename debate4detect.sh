@@ -6,7 +6,7 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 set -a; . "$MAD_PATH/.env"; set +a
 
 python3 $MAD_PATH/code/debate4detect.py \
-    -d test_raid \
+    -d test_m4 \
     -o $MAD_PATH/output \
     -n -1 \
     -m gpt-5.1 \

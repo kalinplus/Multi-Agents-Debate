@@ -29,6 +29,7 @@ from tqdm import tqdm
 from dataloader import DataLoader
 
 from utils.agent import Agent
+from utils.utils import compute_metrics, generate_report
 
 
 NAME_LIST = [
@@ -49,9 +50,8 @@ class DetectionDebate:
             model_name: str = 'gpt-5.1',
             temperature: float = 0,
             num_players: int = 3,
-            save_file_dir: str = None,
             openai_api_key: str = None,
-            prompts_path: str = None,
+            prompts: dict = None,
             max_round: int = 3,
             sleep_time: float = 0,
             base_url: str = None
@@ -59,7 +59,6 @@ class DetectionDebate:
         self.model_name = model_name
         self.temperature = temperature
         self.num_players = num_players
-        self.save_file_dir = save_file_dir
         self.openai_api_key = openai_api_key
         self.max_round = max_round
         self.sleep_time = sleep_time
@@ -83,13 +82,14 @@ class DetectionDebate:
             'Supported Side': '',
             'players': {},
         }
-        prompts = json.load(open(prompts_path))
+        prompts = prompts or {}
         self.save_file.update(prompts)
+        # a) fill in the template
         self.init_prompt()
-
+        # b) run baseline analysis for a verdict
         if self.save_file['base_verdict'] == "":
             self.create_base()
-
+        # c) create 3 agents (with different prompts) and do round-1 debate
         self.creat_agents()
         self.init_agents()
 
@@ -118,6 +118,7 @@ class DetectionDebate:
         self.save_file['players'][agent.name] = agent.memory_lst
 
     def creat_agents(self):
+        # 3 agents only have different name here
         self.players = [
             DebatePlayer(model_name=self.model_name, name=name, temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url) for name in NAME_LIST
         ]
@@ -150,14 +151,13 @@ class DetectionDebate:
         }
         return dct[num]
 
-    def save_file_to_json(self, id):
+    def save_file_to_json(self, save_path: str):
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
-        save_file_path = os.path.join(self.save_file_dir, f"{id}.json")
 
         self.save_file['end_time'] = current_time
         json_str = json.dumps(self.save_file, ensure_ascii=False, indent=4)
-        with open(save_file_path, 'w') as f:
+        with open(save_path, 'w') as f:
             f.write(json_str)
 
     def run(self):
@@ -231,6 +231,7 @@ if __name__ == "__main__":
     openai_api_key = args.api_key or os.environ.get("OPENAI_API_KEY")
     base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
 
+    # load prompt template and data
     config = json.load(open(f"{MAD_path}/code/utils/config4detect.json", "r"))
 
     loader = DataLoader(args.data_source)
@@ -252,33 +253,67 @@ if __name__ == "__main__":
     os.makedirs(save_file_dir, exist_ok=True)
     print(f"Output dir: {save_file_dir}")
 
+    # Save single run config (without per-sample fields)
+    run_config = dict(config)
+    for key in ('source_text', 'true_label', 'base_verdict'):
+        run_config.pop(key, None)
+    run_config_path = os.path.join(save_file_dir, "run_config.json")
+    with open(run_config_path, 'w') as f:
+        json.dump(run_config, f, ensure_ascii=False, indent=4)
+
+    # Create samples subdirectory
+    samples_dir = os.path.join(save_file_dir, "samples")
+    os.makedirs(samples_dir, exist_ok=True)
+
     correct = 0
     total = 0
+    label_counters = {"human": 0, "ai": 0}
+    verdict_counts = {"HUMAN_WRITTEN": 0, "AI_GENERATED": 0, "": 0}
+    all_preds = []
 
     for id, (text, label) in enumerate(tqdm(zip(all_texts, all_labels), total=len(all_texts))):
-        prompts_path = f"{save_file_dir}/{id}-config.json"
+        # construct prompt for this sample
+        sample_config = dict(config)
+        sample_config['source_text'] = text
+        sample_config['true_label'] = label
+        sample_config['base_verdict'] = ""
 
-        config['source_text'] = text
-        config['true_label'] = label
-        config['base_verdict'] = ""
-
-        with open(prompts_path, 'w') as file:
-            json.dump(config, file, ensure_ascii=False, indent=4)
-
-        debate = DetectionDebate(model_name=args.model_name, save_file_dir=save_file_dir, num_players=3, openai_api_key=openai_api_key, prompts_path=prompts_path, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round)
+        # init debate: 
+        # a) fill in the template, 
+        # b) run baseline analysis for a verdict, 
+        # c) create 3 agents and do round-1 debate
+        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round)
+        
+        # if round-1 debate verdict is empty, continue debating until get a verdict, 
+        # or reach max round and final judge.
         debate.run()
-        debate.save_file_to_json(id)
 
+        # save debate result to json file
+        idx = label_counters[label]
+        save_path = os.path.join(samples_dir, f"{label}{idx}.json")
+        debate.save_file_to_json(save_path)
+        label_counters[label] += 1
+
+        # collect verdict and compute running accuracy
         verdict = debate.save_file.get('verdict', '')
+        verdict_counts[verdict] = verdict_counts.get(verdict, 0) + 1
         pred = ''
         if verdict == 'AI_GENERATED':
             pred = 'ai'
         elif verdict == 'HUMAN_WRITTEN':
             pred = 'human'
+        all_preds.append(pred)
         if pred == label:
             correct += 1
         total += 1
         print(f"[{id}] true={label}, pred={pred}, verdict={verdict}, running acc={correct}/{total}={correct/total:.2%}")
 
+    # Compute metrics (ai = positive class)
+    metrics = compute_metrics(all_preds, all_labels, positive='ai')
+
+    # Generate summary report
+    report_path = generate_report(metrics, verdict_counts, args, timestamp, save_file_dir)
+
     print(f"\n===== Final Results =====")
-    print(f"Accuracy: {correct}/{total} = {correct/total:.2%}")
+    print(f"Accuracy: {metrics['correct']}/{metrics['total']} = {metrics['accuracy']:.2%}")
+    print(f"Report saved to: {report_path}")

@@ -105,6 +105,9 @@ class Agent:
 
         Args:
         """
+        # TODO: model2max_context may be out-of-date today. 
+        # Generally, model models like gpt-5 or higher version should have much larger context window. (e.g., 200k), quite enough for debating. 
+        # No need to understand or implement the token counting any more.
         if self.model_name in model2max_context:
             num_context_token = sum([num_tokens_from_string(m["content"], self.model_name) for m in self.memory_lst])
             max_token = model2max_context[self.model_name] - num_context_token
