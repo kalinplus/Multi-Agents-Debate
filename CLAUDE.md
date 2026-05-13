@@ -16,7 +16,7 @@ pip install -r requirements.txt
 sh debate4detect.sh
 
 # Or directly:
-python code/debate4detect.py -d test_m4 -o output/ -n -1 -m gpt-5.1 -k $OPENAI_API_KEY
+conda run -n d2d python code/debate4detect.py -d test_m4 -o output/ -n -1 -m gpt-5.1 -k $OPENAI_API_KEY
 
 # Legacy translation debate
 sh debate4tran.sh
@@ -53,6 +53,8 @@ debate4detect.sh            → Shell entry point for translation
 5. **Early termination**: If Moderator's `verdict` is non-empty, debate ends
 6. **Judge fallback**: If all rounds exhausted without verdict, Judge summarizes arguments then gives final verdict
 7. **Metrics**: After all samples, computes accuracy, precision, recall, F1 (positive class = ai)
+
+For more detailed information, see `docs/detection-pipeline.md`
 
 ### Output Structure
 
