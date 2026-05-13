@@ -86,9 +86,10 @@ class DetectionDebate:
         self.save_file.update(prompts)
         # a) fill in the template
         self.init_prompt()
-        # b) run baseline analysis for a verdict
-        if self.save_file['base_verdict'] == "":
-            self.create_base()
+        # b) run baseline analysis for a verdict 
+        # NOTE: disabled because base verdict is not used in AI detect debate flow
+        # if self.save_file['base_verdict'] == "":
+        #     self.create_base()
         # c) create 3 agents (with different prompts) and do round-1 debate
         self.creat_agents()
         self.init_agents()
