@@ -98,8 +98,7 @@ class DetectionDebate:
         def prompt_replace(key):
             self.save_file[key] = self.save_file[key].replace("##source_text##", self.save_file["source_text"])
         prompt_replace("base_prompt")
-        prompt_replace("player_meta_prompt")
-        prompt_replace("moderator_meta_prompt")
+        prompt_replace("moderator_prompt")
         prompt_replace("affirmative_prompt")
         prompt_replace("negative_prompt")
         prompt_replace("judge_prompt_last2")
