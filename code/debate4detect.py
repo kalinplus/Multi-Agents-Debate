@@ -233,7 +233,9 @@ if __name__ == "__main__":
     base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
 
     # load prompt template and data
-    config = json.load(open(f"{MAD_path}/code/utils/config4detect.json", "r"))
+    config_name = "config4detect_swapped.json" if os.environ.get("SWAP_STANCE") else "config4detect.json"
+    config = json.load(open(f"{MAD_path}/code/utils/{config_name}", "r"))
+    print(f"Using config: {config_name}")
 
     loader = DataLoader(args.data_source)
     data, n_samples = loader.load(max_samples=args.max_samples)
