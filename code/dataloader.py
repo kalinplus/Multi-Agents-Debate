@@ -39,18 +39,33 @@ DATASET_CONFIG = {
     },
     "test_raid": {
         "root_dir": f"{DATA_ROOT}/Test",
-        "human_file": "test_human_50.json",
-        "machine_file": "test_machine_50.json"
+        "human_file": "raid/raid_human.json",
+        "machine_file": "raid/raid_machine.json"
     },
     "test_m4": {
         "root_dir": f"{DATA_ROOT}/Test",
-        "human_file": "m4_human_50.json",
-        "machine_file": "m4_machine_50.json"
+        "human_file": "m4/m4_human.json",
+        "machine_file": "m4/m4_machine.json"
     },
     "test_detectrl": {
         "root_dir": f"{DATA_ROOT}/Test",
-        "human_file": "detectrl_multidomain_human_50.json",
-        "machine_file": "detectrl_multidomain_machine_50.json"
+        "human_file": "detectrl_multidomain/detectrl_multidomain_human.json",
+        "machine_file": "detectrl_multidomain/detectrl_multidomain_machine.json"
+    },
+    "test_detectrl_multillm": {
+        "root_dir": f"{DATA_ROOT}/Test",
+        "human_file": "detectrl_multillm/detectrl_multillm_human.json",
+        "machine_file": "detectrl_multillm/detectrl_multillm_machine.json"
+    },
+    "test_realdet": {
+        "root_dir": f"{DATA_ROOT}/Test",
+        "human_file": "realdet/realdet_human.json",
+        "machine_file": "realdet/realdet_machine.json"
+    },
+    "test_evobench": {
+        "root_dir": f"{DATA_ROOT}/Test",
+        "human_file": "evobench/evobench_human.json",
+        "machine_file": "evobench/evobench_machine.json"
     }
 }
 
@@ -343,6 +358,48 @@ class TestDetectRLDataSource(BaseJSONDataSource):
     def get_available_models(self) -> List[str]:
         return []
 
+class TestDetectRLMultiLLMDataSource(BaseJSONDataSource):
+    """测试数据集加载策略 - DetectRL multillm子集"""
+
+    def __init__(self, data_root: str = DATASET_CONFIG['test_detectrl_multillm']['root_dir']):
+        human_file = os.path.join(data_root, DATASET_CONFIG['test_detectrl_multillm']['human_file'])
+        machine_file = os.path.join(data_root, DATASET_CONFIG['test_detectrl_multillm']['machine_file'])
+        super().__init__(human_file, machine_file)
+
+    def get_available_domains(self) -> List[str]:
+        return ["multillm"]
+
+    def get_available_models(self) -> List[str]:
+        return []
+
+class TestRealDetDataSource(BaseJSONDataSource):
+    """测试数据集加载策略 - RealDet子集"""
+
+    def __init__(self, data_root: str = DATASET_CONFIG['test_realdet']['root_dir']):
+        human_file = os.path.join(data_root, DATASET_CONFIG['test_realdet']['human_file'])
+        machine_file = os.path.join(data_root, DATASET_CONFIG['test_realdet']['machine_file'])
+        super().__init__(human_file, machine_file)
+
+    def get_available_domains(self) -> List[str]:
+        return []
+
+    def get_available_models(self) -> List[str]:
+        return ["mixed"]
+
+class TestEvoBenchDataSource(BaseJSONDataSource):
+    """测试数据集加载策略 - EvoBench子集"""
+
+    def __init__(self, data_root: str = DATASET_CONFIG['test_evobench']['root_dir']):
+        human_file = os.path.join(data_root, DATASET_CONFIG['test_evobench']['human_file'])
+        machine_file = os.path.join(data_root, DATASET_CONFIG['test_evobench']['machine_file'])
+        super().__init__(human_file, machine_file)
+
+    def get_available_domains(self) -> List[str]:
+        return []
+
+    def get_available_models(self) -> List[str]:
+        return ["mixed"]
+
 class DataLoader:
     """统一数据加载器"""
 
@@ -359,6 +416,9 @@ class DataLoader:
         "test_raid": TestRaidDataSource,
         "test_m4": TestM4DataSource,
         "test_detectrl": TestDetectRLDataSource,
+        "test_detectrl_multillm": TestDetectRLMultiLLMDataSource,
+        "test_realdet": TestRealDetDataSource,
+        "test_evobench": TestEvoBenchDataSource,
     }
 
     def __init__(self, data_source: str = "main", **kwargs):
@@ -510,7 +570,7 @@ def load_data(args):
         )
     elif args.data_source == 'base':
         data, n_samples = load_base_data(args.base_dataset, args.base_source_model, args.max_samples)
-    elif args.data_source in ['test_raid', 'test_m4', 'test_detectrl']:
+    elif args.data_source.startswith('test_'):
         data, n_samples = load_test_data(args.data_source, max_samples=args.max_samples)
 
     # Apply text truncation if max_words is specified
