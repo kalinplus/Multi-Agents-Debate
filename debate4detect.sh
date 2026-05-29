@@ -9,8 +9,8 @@ set -a; . "$MAD_PATH/.env"; set +a
 # export SWAP_STANCE=0
 
 conda run --no-capture-output -n d2d python3 $MAD_PATH/code/debate4detect.py \
-    -d test_raid \
-    -o $MAD_PATH/output/0514_concise_prompt \
+    -d test_m4 \
+    -o $MAD_PATH/output/0519_no_thinking \
     -n "-1" \
     -m gpt-5.1 \
     -k "$OPENAI_API_KEY" \

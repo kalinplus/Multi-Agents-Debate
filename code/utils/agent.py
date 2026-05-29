@@ -12,7 +12,7 @@ DEBUG = os.environ.get("MAD_DEBUG", "").lower() in ("1", "true", "yes")
 support_models = ['gpt-3.5-turbo', 'gpt-3.5-turbo-0301', 'gpt-4', 'gpt-4-0314', 'gpt-5', 'gpt-5.1']
 
 class Agent:
-    def __init__(self, model_name: str, name: str, temperature: float, sleep_time: float=0, base_url: str=None) -> None:
+    def __init__(self, model_name: str, name: str, temperature: float, sleep_time: float=0, base_url: str=None, reasoning_effort: str=None) -> None:
         """Create an agent
 
         Args:
@@ -21,6 +21,7 @@ class Agent:
             temperature (float): higher values make the output more random, while lower values make it more focused and deterministic
             sleep_time (float): sleep because of rate limits
             base_url (str): custom base url for openai api
+            reasoning_effort (str): reasoning effort level (e.g. "none", "low", "medium", "high")
         """
         self.model_name = model_name
         self.name = name
@@ -28,6 +29,7 @@ class Agent:
         self.memory_lst = []
         self.sleep_time = sleep_time
         self.base_url = base_url
+        self.reasoning_effort = reasoning_effort
 
     @backoff.on_exception(backoff.expo, (RateLimitError, APIError, ServiceUnavailableError, APIConnectionError), max_tries=20, on_backoff=lambda details: print(f"[DEBUG] {details.get('exception', '')}") if DEBUG else None)
     def query(self, messages: "list[dict]", max_tokens: int, api_key: str, temperature: float, base_url: str=None) -> str:
@@ -54,7 +56,7 @@ class Agent:
             print(f"[DEBUG] {self.name} calling API: model={self.model_name}, base_url={_base_url}, max_tokens={max_tokens}, temperature={temperature}")
         try:
             if self.model_name in support_models:
-                response = openai.ChatCompletion.create(
+                kwargs = dict(
                     model=self.model_name,
                     messages=messages,
                     temperature=temperature,
@@ -62,6 +64,9 @@ class Agent:
                     api_key=api_key,
                     api_base=_base_url,
                 )
+                if self.reasoning_effort is not None:
+                    kwargs["reasoning"] = {"effort": self.reasoning_effort}
+                response = openai.ChatCompletion.create(**kwargs)
                 gen = response['choices'][0]['message']['content']
             if DEBUG:
                 print(f"[DEBUG] {self.name} API response ({len(gen)} chars): {gen[:200]}")

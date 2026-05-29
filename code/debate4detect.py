@@ -40,8 +40,8 @@ NAME_LIST = [
 
 
 class DebatePlayer(Agent):
-    def __init__(self, model_name: str, name: str, temperature: float, openai_api_key: str, sleep_time: float, base_url: str = None) -> None:
-        super(DebatePlayer, self).__init__(model_name, name, temperature, sleep_time, base_url)
+    def __init__(self, model_name: str, name: str, temperature: float, openai_api_key: str, sleep_time: float, base_url: str = None, reasoning_effort: str = None) -> None:
+        super(DebatePlayer, self).__init__(model_name, name, temperature, sleep_time, base_url, reasoning_effort)
         self.openai_api_key = openai_api_key
 
 
@@ -54,7 +54,8 @@ class DetectionDebate:
             prompts: dict = None,
             max_round: int = 3,
             sleep_time: float = 0,
-            base_url: str = None
+            base_url: str = None,
+            reasoning_effort: str = None
         ) -> None:
         self.model_name = model_name
         self.temperature = temperature
@@ -63,6 +64,7 @@ class DetectionDebate:
         self.max_round = max_round
         self.sleep_time = sleep_time
         self.base_url = base_url
+        self.reasoning_effort = reasoning_effort
 
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
@@ -120,7 +122,7 @@ class DetectionDebate:
     def creat_agents(self):
         # 3 agents only have different name here
         self.players = [
-            DebatePlayer(model_name=self.model_name, name=name, temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url) for name in NAME_LIST
+            DebatePlayer(model_name=self.model_name, name=name, temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url, reasoning_effort=self.reasoning_effort) for name in NAME_LIST
         ]
         self.affirmative = self.players[0]
         self.negative = self.players[1]
@@ -183,7 +185,7 @@ class DetectionDebate:
             self.save_file.update(self.mod_ans)
             self.save_file['success'] = True
         else:
-            judge_player = DebatePlayer(model_name=self.model_name, name='Judge', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url)
+            judge_player = DebatePlayer(model_name=self.model_name, name='Judge', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url, reasoning_effort=self.reasoning_effort)
             aff_ans = self.affirmative.memory_lst[2]['content']
             neg_ans = self.negative.memory_lst[2]['content']
 
@@ -218,6 +220,7 @@ def parse_args():
     parser.add_argument("-t", "--temperature", type=float, default=0, help="Sampling temperature")
     parser.add_argument("-b", "--base-url", type=str, default=None, help="Custom base url (fallback: OPENAI_BASE_URL env)")
     parser.add_argument("--max-round", type=int, default=3, help="Maximum debate rounds")
+    parser.add_argument("--reasoning-effort", type=str, default=None, choices=["none", "minimal", "low", "medium", "high"], help="Reasoning effort level (none to disable thinking)")
 
     return parser.parse_args()
 
@@ -284,7 +287,7 @@ if __name__ == "__main__":
         # a) fill in the template, 
         # b) run baseline analysis for a verdict, 
         # c) create 3 agents and do round-1 debate
-        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round)
+        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort)
         
         # if round-1 debate verdict is empty, continue debating until get a verdict, 
         # or reach max round and final judge.
