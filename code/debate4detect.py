@@ -104,6 +104,8 @@ class DetectionDebate:
         prompt_replace("affirmative_prompt")
         prompt_replace("negative_prompt")
         prompt_replace("judge_prompt_last2")
+        prompt_replace("player_meta_prompt")
+        prompt_replace("moderator_meta_prompt")
 
     def create_base(self):
         print(f"\n===== Base Analysis =====\n{self.save_file['base_prompt']}\n")

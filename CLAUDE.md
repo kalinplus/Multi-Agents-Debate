@@ -18,6 +18,9 @@ sh debate4detect.sh
 # Or directly:
 conda run -n d2d python code/debate4detect.py -d test_m4 -o output/ -n -1 -m gpt-5.1 -k $OPENAI_API_KEY
 
+# Baselines (edit METHOD= at top of script to switch)
+sh scripts/run_baseline.sh
+
 # Legacy translation debate
 sh debate4tran.sh
 
@@ -36,12 +39,17 @@ code/debate4detect.py       → DetectionDebate + DebatePlayer (main detection p
 code/dataloader.py          → DataLoader with strategy pattern: supports M4, RAID, DetectRL, RealDet, Text Attack, Base datasets
 code/utils/agent.py         → Agent base class: memory management, OpenAI API calls with backoff retry
 code/utils/openai_utils.py  → Token counting (tiktoken), context window sizes, custom exceptions
+code/utils/extract_json.py  → Extract JSON from LLM response (handles markdown blocks, balanced braces)
 code/utils/config4detect.json → Prompt templates for detection debate (##source_text##, ##aff_ans##, ##neg_ans##, etc.)
 code/utils/config4tran.json → Prompt templates for translation debate (legacy)
+code/baselines/             → Baseline detection methods (all inherit BaseDetector)
+  baselines/llm_detector/   → Single LLM call detection (supports none/none_few-shot prompts)
+  baselines/self_refine/    → Iterative proposer-critic refinement (Self-Refine, Madaan et al. 2023)
+  baselines/fast/           → Fast-DetectGPT sampling discrepancy (local HF models, sklearn metrics)
 code/debate4tran.py         → DebatePlayer + Debate class for translation tasks (legacy)
 interactive.py              → Standalone interactive CLI for general debate topics
-debate4detect.sh            → Shell entry point for detection
-debate4detect.sh            → Shell entry point for translation
+scripts/debate4detect.sh    → Shell entry point for detection debate
+scripts/run_baseline.sh     → Shell entry point for baselines (set METHOD= at top)
 ```
 
 ### Detection Debate Flow

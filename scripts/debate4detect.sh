@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 set -u
 
@@ -8,17 +9,28 @@ set -a; . "$MAD_PATH/.env"; set +a
 # SWAP_STANCE=1 (swap aff/neg stances -> aff=human, neg=ai) (default: 0, aff=ai, neg=human)
 # export SWAP_STANCE=0
 
-DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
+# MAX_SAMPLES: -1 for all, or a positive number
+MAX_SAMPLES=1
+
+# MODEL: gpt-5 / deepseek-v4-flash / deepseek-v4-pro
+MODEL=deepseek-v4-flash
+
+# REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
+REASONING_EFFORT=none
+
+# DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
+DATASETS=("test_raid")
 
 for dataset in "${DATASETS[@]}"; do
     echo "===== Running $dataset ====="
     conda run --no-capture-output -n d2d python3 $MAD_PATH/code/debate4detect.py \
         -d "$dataset" \
-        -o $MAD_PATH/output/0529 \
-        -n "-1" \
-        -m gpt-5 \
+        -o $MAD_PATH/output/$(date +%m%d) \
+        -n "$MAX_SAMPLES" \
+        -m "$MODEL" \
         -k "$OPENAI_API_KEY" \
         -b "$OPENAI_BASE_URL" \
+        ${REASONING_EFFORT:+--reasoning-effort "$REASONING_EFFORT"} \
         || echo "[ERROR] $dataset failed, continuing..."
     echo "===== Finished $dataset ====="
     echo

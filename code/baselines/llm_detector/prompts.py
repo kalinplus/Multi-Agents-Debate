@@ -1,0 +1,75 @@
+"""
+Detection prompts for LLM-based baseline detector.
+"""
+
+# -- Few-shot examples --
+
+_EXAMPLES = """
+# Examples
+## Example 1
+```
+"Sаturdау Νіght Fеvеr" іs а сlаssіс fіlm thаt еnсарsulаtеs thе dіsсо еrа оf thе 1970s іn а wау thаt fеw оthеr fіlms hаvе mаnаgеd tо dо. Τhе fіlm іs а tіmе сарsulе, trаnsроrtіng vіеwеrs bасk tо а tіmе оf bеll-bоttоms, dіsсо bаlls, аnd unfоrgеttаblе dаnсе mоvеs.
+
+Jоhn Τrаvоltа's реrfоrmаnсе аs Τоnу Μаnеrо іs nоthіng shоrt оf ісоnіс. Ηіs роrtrауаl оf а уоung mаn frоm Βrооklуn, whо fіnds еsсаре frоm hіs mundаnе lіfе оn thе dаnсе flооr, іs bоth соmреllіng аnd rеlаtаblе. Τrаvоltа's dаnсе sеquеnсеs аrе еlесtrіfуіng, shоwсаsіng hіs іnсrеdіblе tаlеnt аnd сhаrіsmа. Ніs реrfоrmаnсе іs sо сарtіvаtіng thаt іt's hаrd tо іmаgіnе аnуоnе еlsе іn thе rоlе.
+
+Τhе suрроrtіng саst аlsо dеlіvеrs strоng реrfоrmаnсеs, раrtісulаrlу Κаrеn Lуnn Gоrnеу аs Stерhаnіе, Τоnу's dаnсе раrtnеr аnd lоvе іntеrеst. Τhе сhеmіstrу bеtwееn Τrаvоltа аnd Gоrnеу іs раlраblе, аddіng dерth tо thеіr сhаrасtеrs' rеlаtіоnshір.
+
+Τhе fіlm's sоundtrасk, fеаturіng thе Вее Gееs, іs а сhаrасtеr іn іtsеlf. Τhе musіс nоt оnlу sеts thе mооd but аlsо drіvеs thе nаrrаtіvе fоrwаrd. Sоngs lіkе "Stауіn' Αlіvе" аnd "Ηоw Dеер Іs Yоur Lоvе" hаvе bесоmе sуnоnуmоus wіth thе fіlm аnd thе еrа іt rерrеsеnts.
+
+Ηоwеvеr, "Sаturdау Νіght Fеvеr" іs nоt just аbоut dіsсо аnd dаnсе. Іt dеlvеs іntо thе соmрlеxіtіеs оf wоrkіng-сlаss lіfе, ехрlоrіng thеmеs оf аmbіtіоn, dіsіllusіоnmеnt, аnd іdеntіtу. Τhе fіlm dоеsn't shу аwау frоm shоwіng thе dаrkеr sіdе оf thе dіsсо еrа, іnсludіng drug usе аnd саsuаl sехіsm.
+
+Τhе сіnеmаtоgrарhу аnd рrоduсtіоn dеsіgn dеsеrvе sресіаl mеntіоn. Τhе vіbrаnt соlоrs, flаshу соstumеs, аnd thе аuthеntіс rесrеаtіоn оf а 70s dіsсоthеquе аll соntrіbutе tо thе fіlm's іmmеrsіvе ехреrіеnсе.
+
+Іn соnсlusіоn, "Sаturdау Νіght Fеvеr" іs а must-wаtсh fоr іts ісоnіс реrfоrmаnсеs, unfоrgеttаblе sоundtrасk, аnd іts аuthеntіс роrtrауаl оf thе dіsсо еrа. Dеsріtе іts rеlеаsе оvеr fоur dесаdеs аgо, thе fіlm's арреаl rеmаіns tіmеlеss, mаkіng іt а сlаssіс іn еvеrу sеnsе оf thе wоrd.
+```
+```json
+{{
+  "verdict": "AI_GENERATED",
+  "confidence": 0.85,
+  "reasoning": "The text exhibits formulaic structure, generic praise, and a checklist-like progression through film elements (performance, supporting cast, soundtrack, themes, cinematography, conclusion). The language is consistently polished and lacks the idiosyncratic phrasing, personal anecdotes, or nuanced critical depth typical of human-written film analysis. The logical flow is smooth but predictable, and the evidence, while accurate, is presented in a broad, summary-like manner common to AI-generated content."
+}}
+```
+
+## Example 2
+```
+Lincolnshire police were called to Twyford Woods, near Bourne, on Saturday where they came under attack from missiles.The A1 was closed while police cleared the site with the last reveller leaving late on Sunday evening.Of those arrested, 19 people remain in police custody with 24 charged, bailed or cautioned.Police were called to the site following reports of loud music and anti-social behaviour but came under attack from several hundred of the 1,000-strong crowd.Bottles and other items were hurled at police as they tried to clear the site and one officer was hit by a car.Ch Supt Stuart Morrison defended the force's actions after criticism for failing to take strong enough action at the same site in 2012."We are happy that the decision to try and close this event was the right one," he said."It was not legal, it was not safe and it caused an inconvenience to people."Officers also seized a number of vehicles along with sound equipment and generators.
+```
+```json
+{{
+  "verdict": "HUMAN_WRITTEN",
+  "confidence": 0.85,
+  "reasoning": "Text exhibits natural journalistic style with varied sentence structures, specific details (e.g., 'Ch Supt Stuart Morrison', 'Twyford Woods, near Bourne'), contextual references to past events (2012), and direct quotes integrated organically. The flow follows standard news reporting conventions without the formulaic phrasing common in AI-generated content."
+}}
+```
+"""
+
+# -- Templates --
+
+_TEMPLATE = """\
+Analyze the following text and determine whether it is AI-generated or human-written.
+
+<source_text>
+{text}
+</source_text>
+
+Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
+"""
+
+_TEMPLATE_FEW_SHOT = """\
+{examples}
+
+Analyze the following text and determine whether it is AI-generated or human-written.
+
+<source_text>
+{text}
+</source_text>
+
+Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
+"""
+
+# -- Prompt registry --
+
+THEORY_PROMPTS = {
+    "none": _TEMPLATE,
+    "none_few-shot": _TEMPLATE_FEW_SHOT.replace("{examples}", _EXAMPLES),
+}
