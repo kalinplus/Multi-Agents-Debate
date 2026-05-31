@@ -16,8 +16,8 @@ MAX_SAMPLES=-1
 REASONING_EFFORT=none
 
 METHODS=("llm_detector" "self_refine")
-DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
-# DATASETS=("test_raid")
+# DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
+DATASETS=("test_raid")
 
 for method in "${METHODS[@]}"; do
     for dataset in "${DATASETS[@]}"; do
