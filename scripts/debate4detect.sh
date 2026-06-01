@@ -10,7 +10,7 @@ set -a; . "$MAD_PATH/.env"; set +a
 # export SWAP_STANCE=0
 
 # MAX_SAMPLES: -1 for all, or a positive number
-MAX_SAMPLES=25
+MAX_SAMPLES=5
 
 # MODEL: gpt-5 / deepseek-v4-flash / deepseek-v4-pro
 MODEL=gpt-5.1
@@ -19,7 +19,7 @@ MODEL=gpt-5.1
 REASONING_EFFORT=
 
 # DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
-DATASETS=("test_realdet" "test_evobench")
+DATASETS=("test_m4")
 
 for dataset in "${DATASETS[@]}"; do
     echo "===== Running $dataset ====="
