@@ -275,7 +275,7 @@ class DetectionDebate:
             self.moderator.add_event(mod_prompt)
             mod_ans = self.moderator.ask()
             self.moderator.add_memory(mod_ans)
-            mod_ans = eval(mod_ans)
+            mod_ans = json.loads(mod_ans)
 
             if mod_ans.get("exhausted", True):
                 break
@@ -296,7 +296,7 @@ class DetectionDebate:
         ans = judge_player.ask()
         judge_player.add_memory(ans)
 
-        ans = eval(ans)
+        ans = json.loads(ans)
         if ans.get("verdict", '') != '':
             self.save_file['success'] = True
         self.save_file.update(ans)
