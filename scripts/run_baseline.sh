@@ -7,17 +7,17 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 set -a; . "$MAD_PATH/.env"; set +a
 
 # MODEL: gpt-5 / deepseek-v4-flash / deepseek-v4-pro
-MODEL=deepseek-v4-flash
+MODEL=gpt-5.1
 
 # MAX_SAMPLES: -1 for all, or a positive number
-MAX_SAMPLES=-1
+MAX_SAMPLES=25
 
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
 REASONING_EFFORT=none
 
-METHODS=("llm_detector" "self_refine")
+METHODS=("llm_detector")
 # DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
-DATASETS=("test_raid")
+DATASETS=("test_realdet" "test_evobench")
 
 for method in "${METHODS[@]}"; do
     for dataset in "${DATASETS[@]}"; do

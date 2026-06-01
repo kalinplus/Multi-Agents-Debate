@@ -9,7 +9,7 @@ from .openai_utils import num_tokens_from_string, model2max_context
 
 DEBUG = os.environ.get("MAD_DEBUG", "").lower() in ("1", "true", "yes")
 
-support_models = ['gpt-3.5-turbo', 'gpt-3.5-turbo-0301', 'gpt-4', 'gpt-4-0314', 'gpt-5', 'gpt-5.1', 'deepseek-v4-flash', 'deepseek-v4-pro']
+support_models = ['gpt-3.5-turbo', 'gpt-3.5-turbo-0301', 'gpt-4', 'gpt-4-0314', 'gpt-5', 'gpt-5.1', 'gpt-5.2', 'deepseek-v4-flash', 'deepseek-v4-pro']
 
 class Agent:
     def __init__(self, model_name: str, name: str, temperature: float, sleep_time: float=0, base_url: str=None, reasoning_effort: str=None) -> None:
@@ -64,6 +64,10 @@ class Agent:
                     api_key=api_key,
                     api_base=_base_url,
                 )
+                # newer models require max_completion_tokens instead of max_tokens
+                if self.model_name >= "gpt-5":
+                    kwargs.pop("max_tokens")
+                    kwargs["max_completion_tokens"] = max_tokens
                 if self.model_name.startswith("deepseek"):
                     # DeepSeek: thinking mode controlled separately from effort
                     if self.reasoning_effort == "none":
