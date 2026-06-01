@@ -96,18 +96,26 @@ class DetectionDebate:
         #     self.create_base()
         # c) create 3 agents (with different prompts) and do round-1 debate
         self.creat_agents()
-        self.init_agents()
+        if self.sbd_mode:
+            self.init_agents_sbd()
+        else:
+            self.init_agents()
 
     def init_prompt(self):
         def prompt_replace(key):
             self.save_file[key] = self.save_file[key].replace("##source_text##", self.save_file["source_text"])
         prompt_replace("base_prompt")
-        prompt_replace("moderator_prompt")
-        prompt_replace("affirmative_prompt")
-        prompt_replace("negative_prompt")
-        prompt_replace("judge_prompt_last2")
         prompt_replace("player_meta_prompt")
         prompt_replace("moderator_meta_prompt")
+        if self.sbd_mode:
+            prompt_replace("aff_opening_prompt")
+            prompt_replace("neg_opening_prompt")
+            prompt_replace("judge_final_prompt")
+        else:
+            prompt_replace("moderator_prompt")
+            prompt_replace("affirmative_prompt")
+            prompt_replace("negative_prompt")
+            prompt_replace("judge_prompt_last2")
 
     def create_base(self):
         print(f"\n===== Base Analysis =====\n{self.save_file['base_prompt']}\n")
@@ -150,6 +158,24 @@ class DetectionDebate:
         self.mod_ans = self.moderator.ask()
         self.moderator.add_memory(self.mod_ans)
         self.mod_ans = eval(self.mod_ans)
+
+    def init_agents_sbd(self):
+        self.affirmative.set_meta_prompt(self.save_file['player_meta_prompt'])
+        self.negative.set_meta_prompt(self.save_file['player_meta_prompt'])
+        self.moderator.set_meta_prompt(self.save_file['moderator_meta_prompt'])
+
+        print(f"===== SBD Phase 1 — Blind Opening =====\n")
+
+        self.affirmative.add_event(self.save_file['aff_opening_prompt'])
+        self.aff_opening = self.affirmative.ask()
+        self.affirmative.add_memory(self.aff_opening)
+
+        self.negative.add_event(self.save_file['neg_opening_prompt'])
+        self.neg_opening = self.negative.ask()
+        self.negative.add_memory(self.neg_opening)
+
+        self.aff_rebuttals = []
+        self.neg_rebuttals = []
 
     def round_dct(self, num: int):
         dct = {
@@ -208,6 +234,73 @@ class DetectionDebate:
                 self.save_file['success'] = True
             self.save_file.update(ans)
             self.players.append(judge_player)
+
+        for player in self.players:
+            self.save_file['players'][player.name] = player.memory_lst
+
+    def run_sbd(self):
+        for round_num in range(self.max_round):
+            print(f"===== SBD Phase {round_num + 2} — Symmetric Rebuttal =====\n")
+
+            neg_rebuttals_text = "\n\n".join(self.neg_rebuttals) if self.neg_rebuttals else ""
+            aff_rebuttals_text = "\n\n".join(self.aff_rebuttals) if self.aff_rebuttals else ""
+
+            aff_prompt = self.save_file['rebuttal_prompt'] \
+                .replace('##oppo_side##', 'Negative side') \
+                .replace('##oppo_opening##', self.neg_opening) \
+                .replace('##oppo_rebuttals##', neg_rebuttals_text)
+            self.affirmative.add_event(aff_prompt)
+            aff_rebuttal = self.affirmative.ask()
+            self.affirmative.add_memory(aff_rebuttal)
+            self.aff_rebuttals.append(aff_rebuttal)
+
+            neg_prompt = self.save_file['rebuttal_prompt'] \
+                .replace('##oppo_side##', 'Affirmative side') \
+                .replace('##oppo_opening##', self.aff_opening) \
+                .replace('##oppo_rebuttals##', aff_rebuttals_text)
+            self.negative.add_event(neg_prompt)
+            neg_rebuttal = self.negative.ask()
+            self.negative.add_memory(neg_rebuttal)
+            self.neg_rebuttals.append(neg_rebuttal)
+
+            print(f"===== SBD Moderator Evaluation =====\n")
+            aff_all_rebuttals = "\n\n".join(self.aff_rebuttals)
+            neg_all_rebuttals = "\n\n".join(self.neg_rebuttals)
+
+            mod_prompt = self.save_file['moderator_eval_prompt'] \
+                .replace('##aff_opening##', self.aff_opening) \
+                .replace('##neg_opening##', self.neg_opening) \
+                .replace('##aff_rebuttals##', aff_all_rebuttals) \
+                .replace('##neg_rebuttals##', neg_all_rebuttals)
+            self.moderator.add_event(mod_prompt)
+            mod_ans = self.moderator.ask()
+            self.moderator.add_memory(mod_ans)
+            mod_ans = eval(mod_ans)
+
+            if mod_ans.get("exhausted", True):
+                break
+
+        print(f"===== SBD Final Judgment =====\n")
+        judge_player = DebatePlayer(model_name=self.model_name, name='Judge', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url, reasoning_effort=self.reasoning_effort)
+        judge_player.set_meta_prompt(self.save_file['moderator_meta_prompt'])
+
+        aff_all_rebuttals = "\n\n".join(self.aff_rebuttals)
+        neg_all_rebuttals = "\n\n".join(self.neg_rebuttals)
+
+        judge_prompt = self.save_file['judge_final_prompt'] \
+            .replace('##aff_opening##', self.aff_opening) \
+            .replace('##neg_opening##', self.neg_opening) \
+            .replace('##aff_rebuttals##', aff_all_rebuttals) \
+            .replace('##neg_rebuttals##', neg_all_rebuttals)
+        judge_player.add_event(judge_prompt)
+        ans = judge_player.ask()
+        judge_player.add_memory(ans)
+
+        ans = eval(ans)
+        if ans.get("verdict", '') != '':
+            self.save_file['success'] = True
+        self.save_file.update(ans)
+        self.players.append(judge_player)
 
         for player in self.players:
             self.save_file['players'][player.name] = player.memory_lst
@@ -302,7 +395,10 @@ if __name__ == "__main__":
         
         # if round-1 debate verdict is empty, continue debating until get a verdict, 
         # or reach max round and final judge.
-        debate.run()
+        if args.sbd:
+            debate.run_sbd()
+        else:
+            debate.run()
 
         # save debate result to json file
         idx = label_counters[label]
