@@ -2,6 +2,7 @@
     "source_text": "",
     "true_label": "",
     "base_verdict": "",
+    "base_prompt": "Analyze the following text and determine whether it is AI-generated or human-written. Provide your verdict and reasoning.\n\nText:\n\"\"\"##source_text##\"\"\"\n\nRespond in JSON: {\"verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0-1.0, \"Reason\": \"...\"}",
 
     "player_meta_prompt": "You are a debater in an AI text detection competition conducted in a debate format. The Affirmative side argues the text is AI-generated, while the Negative side argues it is human-written. Your goal is to present compelling arguments for your assigned stance.\nThe text under debate is:\n\"\"\"##source_text##\"\"\"",
 
