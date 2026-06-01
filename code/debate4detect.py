@@ -55,7 +55,8 @@ class DetectionDebate:
             max_round: int = 3,
             sleep_time: float = 0,
             base_url: str = None,
-            reasoning_effort: str = None
+            reasoning_effort: str = None,
+            sbd_mode: bool = False
         ) -> None:
         self.model_name = model_name
         self.temperature = temperature
@@ -65,6 +66,7 @@ class DetectionDebate:
         self.sleep_time = sleep_time
         self.base_url = base_url
         self.reasoning_effort = reasoning_effort
+        self.sbd_mode = sbd_mode
 
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
@@ -223,6 +225,7 @@ def parse_args():
     parser.add_argument("-b", "--base-url", type=str, default=None, help="Custom base url (fallback: OPENAI_BASE_URL env)")
     parser.add_argument("--max-round", type=int, default=3, help="Maximum debate rounds")
     parser.add_argument("--reasoning-effort", type=str, default=None, choices=["none", "minimal", "low", "medium", "high"], help="Reasoning effort level (none to disable thinking)")
+    parser.add_argument("--sbd", action="store_true", default=False, help="Use Symmetric Blind Debate architecture (eliminates second-mover bias)")
 
     return parser.parse_args()
 
@@ -237,7 +240,12 @@ if __name__ == "__main__":
     base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
 
     # load prompt template and data
-    config_name = "config4detect_swapped.json" if os.environ.get("SWAP_STANCE") else "config4detect.json"
+    if args.sbd:
+        config_name = "config4detect_sbd.json"
+    elif os.environ.get("SWAP_STANCE"):
+        config_name = "config4detect_swapped.json"
+    else:
+        config_name = "config4detect.json"
     config = json.load(open(f"{MAD_path}/code/utils/{config_name}", "r"))
     print(f"Using config: {config_name}")
 
@@ -254,7 +262,8 @@ if __name__ == "__main__":
         all_labels.append("ai")
 
     # build output path: <output_root>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
-    param_dir = f"{args.model_name}_{args.data_source}_round{args.max_round}"
+    mode_suffix = "_sbd" if args.sbd else ""
+    param_dir = f"{args.model_name}_{args.data_source}{mode_suffix}_round{args.max_round}"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     save_file_dir = os.path.join(args.output_root, param_dir, timestamp)
     os.makedirs(save_file_dir, exist_ok=True)
@@ -289,7 +298,7 @@ if __name__ == "__main__":
         # a) fill in the template, 
         # b) run baseline analysis for a verdict, 
         # c) create 3 agents and do round-1 debate
-        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort)
+        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd)
         
         # if round-1 debate verdict is empty, continue debating until get a verdict, 
         # or reach max round and final judge.
