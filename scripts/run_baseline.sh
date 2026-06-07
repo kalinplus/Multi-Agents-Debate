@@ -10,15 +10,23 @@ set -a; . "$MAD_PATH/.env"; set +a
 MODEL=gpt-5.1
 
 # MAX_SAMPLES: -1 for all, or a positive number
-MAX_SAMPLES=25
+MAX_SAMPLES=5
 
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
 REASONING_EFFORT=none
 
 METHODS=("llm_detector")
 # DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
-DATASETS=("test_realdet" "test_evobench")
+DATASETS=("test_evobench")
 
+# RAID attacks: one type per entry, 10 samples each
+RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space")
+RAID_ATTACK_SAMPLES=5
+
+# CRED
+CRED_SAMPLES=10
+
+# Custom
 for method in "${METHODS[@]}"; do
     for dataset in "${DATASETS[@]}"; do
         echo "===== Running $method on $dataset ====="
@@ -35,3 +43,38 @@ for method in "${METHODS[@]}"; do
         echo
     done
 done
+
+# # CRED
+# for method in "${METHODS[@]}"; do
+#     echo "===== Running $method on test_cred ====="
+#     conda run --no-capture-output -n d2d python3 $MAD_PATH/code/baselines/$method/detector.py \
+#         --data-source test_cred \
+#         -o $MAD_PATH/output/$(date +%m%d) \
+#         --max-samples "$CRED_SAMPLES" \
+#         -m "$MODEL" \
+#         -k "$OPENAI_API_KEY" \
+#         -b "$OPENAI_BASE_URL" \
+#         ${REASONING_EFFORT:+--reasoning-effort "$REASONING_EFFORT"} \
+#         || echo "[ERROR] $method test_cred failed, continuing..."
+#     echo "===== Finished $method on test_cred ====="
+#     echo
+# done
+
+# # RAID attacks
+# for method in "${METHODS[@]}"; do
+#     for attack_type in "${RAID_ATTACK_TYPES[@]}"; do
+#         echo "===== Running $method on test_raid_attacks/$attack_type ====="
+#         conda run --no-capture-output -n d2d python3 $MAD_PATH/code/baselines/$method/detector.py \
+#             --data-source test_raid_attacks \
+#             -o $MAD_PATH/output/$(date +%m%d) \
+#             --max-samples "$RAID_ATTACK_SAMPLES" \
+#             -m "$MODEL" \
+#             -k "$OPENAI_API_KEY" \
+#             -b "$OPENAI_BASE_URL" \
+#             --attack-type "$attack_type" \
+#             ${REASONING_EFFORT:+--reasoning-effort "$REASONING_EFFORT"} \
+#             || echo "[ERROR] $method test_raid_attacks/$attack_type failed, continuing..."
+#         echo "===== Finished $method on test_raid_attacks/$attack_type ====="
+#         echo
+#     done
+# done

@@ -332,6 +332,8 @@ def parse_args():
                        help="OpenAI API base URL")
     parser.add_argument("--output-dir", "-o", type=str, default="Results",
                        help="Base output directory")
+    parser.add_argument("--attack-type", type=str, default=None,
+                       help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
 
     return parser.parse_args()
 
@@ -340,10 +342,11 @@ def main():
     args = parse_args()
 
     timestamp = time.strftime("%Y%m%d_%H%M%S")
+    dataset_suffix = f"_{args.attack_type}" if args.attack_type else ""
     output_dir = (
         Path(args.output_dir)
         / "llm_detector"
-        / args.data_source
+        / f"{args.data_source}{dataset_suffix}"
         / args.model
         / f"T{args.temperature}"
         / args.theory

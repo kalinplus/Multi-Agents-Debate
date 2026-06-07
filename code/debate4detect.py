@@ -319,6 +319,7 @@ def parse_args():
     parser.add_argument("--max-round", type=int, default=3, help="Maximum debate rounds")
     parser.add_argument("--reasoning-effort", type=str, default=None, choices=["none", "minimal", "low", "medium", "high"], help="Reasoning effort level (none to disable thinking)")
     parser.add_argument("--sbd", action="store_true", default=False, help="Use Symmetric Blind Debate architecture (eliminates second-mover bias)")
+    parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
 
     return parser.parse_args()
 
@@ -343,7 +344,7 @@ if __name__ == "__main__":
     print(f"Using config: {config_name}")
 
     loader = DataLoader(args.data_source)
-    data, n_samples = loader.load(max_samples=args.max_samples)
+    data, n_samples = loader.load(max_samples=args.max_samples, attack_type=args.attack_type)
 
     all_texts = []
     all_labels = []
@@ -354,11 +355,13 @@ if __name__ == "__main__":
         all_texts.append(text)
         all_labels.append("ai")
 
-    # build output path: <output_root>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
+    # build output path: <output_root>/<method>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
+    method_name = "sbd" if args.sbd else "mad"
     mode_suffix = "_sbd" if args.sbd else ""
-    param_dir = f"{args.model_name}_{args.data_source}{mode_suffix}_round{args.max_round}"
+    attack_suffix = f"_{args.attack_type}" if args.attack_type else ""
+    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}_round{args.max_round}"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    save_file_dir = os.path.join(args.output_root, param_dir, timestamp)
+    save_file_dir = os.path.join(args.output_root, method_name, param_dir, timestamp)
     os.makedirs(save_file_dir, exist_ok=True)
     print(f"Output dir: {save_file_dir}")
 

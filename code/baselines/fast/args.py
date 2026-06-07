@@ -35,5 +35,7 @@ def create_baselines_parser():
                       help="Random seed")
     parser.add_argument("--output-dir", "-o", type=str, default="Results",
                       help="Output directory")
+    parser.add_argument("--attack-type", type=str, default=None,
+                      help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
 
     return parser

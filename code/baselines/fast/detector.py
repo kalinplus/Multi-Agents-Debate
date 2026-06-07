@@ -200,7 +200,8 @@ def main():
     args = parse_args()
 
     timestamp = time.strftime("%Y%m%d_%H%M%S")
-    output_dir = Path(args.output_dir) / f"{args.data_source}_{args.sampling_model}" / timestamp
+    dataset_suffix = f"_{args.attack_type}" if args.attack_type else ""
+    output_dir = Path(args.output_dir) / "fast" / f"{args.data_source}{dataset_suffix}_{args.sampling_model}" / timestamp
     output_dir.mkdir(parents=True, exist_ok=True)
 
     print("=" * 60)

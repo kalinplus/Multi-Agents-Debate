@@ -66,6 +66,14 @@ DATASET_CONFIG = {
         "root_dir": f"{DATA_ROOT}/Test",
         "human_file": "evobench/evobench_human.json",
         "machine_file": "evobench/evobench_machine.json"
+    },
+    "test_raid_attacks": {
+        "root_dir": f"{DATA_ROOT}/Test/raid_attacks",
+    },
+    "test_cred": {
+        "root_dir": f"{DATA_ROOT}/Test/cred",
+        "human_file": "cred_human.json",
+        "machine_file": "cred_machine.json"
     }
 }
 
@@ -86,6 +94,19 @@ class DataSourceStrategy(ABC):
     def get_available_models(self) -> List[str]:
         """获取可用模型"""
         pass
+
+def _load_json_list(file_path: str) -> List[str]:
+    """加载JSON文件并提取文本列表"""
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"Data file not found: {file_path}")
+    with open(file_path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    if "human_text" in data:
+        return data["human_text"]
+    elif "machine_text" in data:
+        return data["machine_text"]
+    return data if isinstance(data, list) else [data]
+
 
 class BaseJSONDataSource(DataSourceStrategy):
     """基于JSON文件的基类数据源加载策略"""
@@ -400,6 +421,58 @@ class TestEvoBenchDataSource(BaseJSONDataSource):
     def get_available_models(self) -> List[str]:
         return ["mixed"]
 
+class TestRaidAttacksDataSource(DataSourceStrategy):
+    """测试数据集加载策略 - RAID攻击子集，需指定 attack_type"""
+
+    ATTACK_TYPES = [
+        "homoglyph", "paraphrase", "perplexity_misspelling",
+        "synonym", "upper_lower", "zero_width_space",
+    ]
+
+    def __init__(self, data_root: str = DATASET_CONFIG['test_raid_attacks']['root_dir']):
+        self.data_root = data_root
+
+    def load(self, max_samples: int = -1, **kwargs) -> Tuple[List[str], List[str]]:
+        attack_type = kwargs.get("attack_type", "homoglyph")
+        if attack_type not in self.ATTACK_TYPES:
+            raise ValueError(f"Unsupported attack_type: {attack_type}. Available: {self.ATTACK_TYPES}")
+
+        human_file = os.path.join(self.data_root, f"{attack_type}_human.json")
+        machine_file = os.path.join(self.data_root, f"{attack_type}_machine.json")
+
+        human_texts = _load_json_list(human_file)
+        ai_texts = _load_json_list(machine_file)
+
+        min_length = min(len(human_texts), len(ai_texts))
+        human_texts = human_texts[:min_length]
+        ai_texts = ai_texts[:min_length]
+
+        if max_samples > 0:
+            human_texts = human_texts[:max_samples]
+            ai_texts = ai_texts[:max_samples]
+
+        return human_texts, ai_texts
+
+    def get_available_domains(self) -> List[str]:
+        return self.ATTACK_TYPES
+
+    def get_available_models(self) -> List[str]:
+        return ["mixed"]
+
+class TestCredDataSource(BaseJSONDataSource):
+    """测试数据集加载策略 - CReD子集"""
+
+    def __init__(self, data_root: str = DATASET_CONFIG['test_cred']['root_dir']):
+        human_file = os.path.join(data_root, DATASET_CONFIG['test_cred']['human_file'])
+        machine_file = os.path.join(data_root, DATASET_CONFIG['test_cred']['machine_file'])
+        super().__init__(human_file, machine_file)
+
+    def get_available_domains(self) -> List[str]:
+        return []
+
+    def get_available_models(self) -> List[str]:
+        return ["mixed"]
+
 class DataLoader:
     """统一数据加载器"""
 
@@ -419,6 +492,8 @@ class DataLoader:
         "test_detectrl_multillm": TestDetectRLMultiLLMDataSource,
         "test_realdet": TestRealDetDataSource,
         "test_evobench": TestEvoBenchDataSource,
+        "test_raid_attacks": TestRaidAttacksDataSource,
+        "test_cred": TestCredDataSource,
     }
 
     def __init__(self, data_source: str = "main", **kwargs):
@@ -500,6 +575,16 @@ def load_text_attack_data(model: str = "GPT4", attack_type: str = "delete", max_
     loader = DataLoader("text_attack")
     return loader.load(model=model, attack_type=attack_type, max_samples=max_samples)
 
+def load_raid_attacks_data(attack_type: str = "homoglyph", max_samples: int = -1):
+    """RAID Attacks数据加载便捷函数"""
+    loader = DataLoader("test_raid_attacks")
+    return loader.load(attack_type=attack_type, max_samples=max_samples)
+
+def load_cred_data(max_samples: int = -1, **kwargs):
+    """CReD数据加载便捷函数"""
+    loader = DataLoader("test_cred")
+    return loader.load(max_samples=max_samples, **kwargs)
+
 def load_base_data(dataset: str, source_model: str, max_samples: int = -1):
     loader = DataLoader("base")
     return loader.load(dataset=dataset, source_model=source_model, max_samples=max_samples)
@@ -571,7 +656,12 @@ def load_data(args):
     elif args.data_source == 'base':
         data, n_samples = load_base_data(args.base_dataset, args.base_source_model, args.max_samples)
     elif args.data_source.startswith('test_'):
-        data, n_samples = load_test_data(args.data_source, max_samples=args.max_samples)
+        if args.data_source == 'test_raid_attacks':
+            data, n_samples = load_raid_attacks_data(attack_type=args.attack_type, max_samples=args.max_samples)
+        elif args.data_source == 'test_cred':
+            data, n_samples = load_cred_data(max_samples=args.max_samples)
+        else:
+            data, n_samples = load_test_data(args.data_source, max_samples=args.max_samples)
 
     # Apply text truncation if max_words is specified
     if hasattr(args, 'max_words') and args.max_words is not None:

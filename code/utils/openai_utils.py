@@ -9,8 +9,8 @@ model2max_context = {
     "text-davinci-003": 4096,
     "text-davinci-002": 4096,
     "gpt-5.2": 128000,
-    "deepseek-v4-flash": 1000000,
-    "deepseek-v4-pro": 1000000,
+    "deepseek-v4-flash": 393216,
+    "deepseek-v4-pro": 393216,
 }
 
 class OutOfQuotaException(Exception):
