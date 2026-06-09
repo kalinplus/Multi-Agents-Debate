@@ -162,9 +162,8 @@ class DetectionDebate:
     def init_agents_sbd(self):
         self.affirmative.set_meta_prompt(self.save_file['player_meta_prompt'])
         self.negative.set_meta_prompt(self.save_file['player_meta_prompt'])
-        self.moderator.set_meta_prompt(self.save_file['moderator_meta_prompt'])
 
-        print(f"===== SBD Phase 1 — Blind Opening =====\n")
+        print(f"===== SBD Phase 1 — Opening =====\n")
 
         self.affirmative.add_event(self.save_file['aff_opening_prompt'])
         self.aff_opening = self.affirmative.ask()
@@ -239,46 +238,25 @@ class DetectionDebate:
             self.save_file['players'][player.name] = player.memory_lst
 
     def run_sbd(self):
-        for round_num in range(self.max_round):
-            print(f"===== SBD Phase {round_num + 2} — Symmetric Rebuttal =====\n")
+        print(f"===== SBD Phase 2 — Symmetric Rebuttal =====\n")
 
-            neg_rebuttals_text = "\n\n".join(self.neg_rebuttals) if self.neg_rebuttals else ""
-            aff_rebuttals_text = "\n\n".join(self.aff_rebuttals) if self.aff_rebuttals else ""
+        aff_prompt = self.save_file['rebuttal_prompt'] \
+            .replace('##oppo_side##', 'Negative side') \
+            .replace('##oppo_opening##', self.neg_opening) \
+            .replace('##oppo_rebuttals##', '')
+        self.affirmative.add_event(aff_prompt)
+        aff_rebuttal = self.affirmative.ask()
+        self.affirmative.add_memory(aff_rebuttal)
+        self.aff_rebuttals.append(aff_rebuttal)
 
-            aff_prompt = self.save_file['rebuttal_prompt'] \
-                .replace('##oppo_side##', 'Negative side') \
-                .replace('##oppo_opening##', self.neg_opening) \
-                .replace('##oppo_rebuttals##', neg_rebuttals_text)
-            self.affirmative.add_event(aff_prompt)
-            aff_rebuttal = self.affirmative.ask()
-            self.affirmative.add_memory(aff_rebuttal)
-            self.aff_rebuttals.append(aff_rebuttal)
-
-            neg_prompt = self.save_file['rebuttal_prompt'] \
-                .replace('##oppo_side##', 'Affirmative side') \
-                .replace('##oppo_opening##', self.aff_opening) \
-                .replace('##oppo_rebuttals##', aff_rebuttals_text)
-            self.negative.add_event(neg_prompt)
-            neg_rebuttal = self.negative.ask()
-            self.negative.add_memory(neg_rebuttal)
-            self.neg_rebuttals.append(neg_rebuttal)
-
-            print(f"===== SBD Moderator Evaluation =====\n")
-            aff_all_rebuttals = "\n\n".join(self.aff_rebuttals)
-            neg_all_rebuttals = "\n\n".join(self.neg_rebuttals)
-
-            mod_prompt = self.save_file['moderator_eval_prompt'] \
-                .replace('##aff_opening##', self.aff_opening) \
-                .replace('##neg_opening##', self.neg_opening) \
-                .replace('##aff_rebuttals##', aff_all_rebuttals) \
-                .replace('##neg_rebuttals##', neg_all_rebuttals)
-            self.moderator.add_event(mod_prompt)
-            mod_ans = self.moderator.ask()
-            self.moderator.add_memory(mod_ans)
-            mod_ans = json.loads(mod_ans)
-
-            if mod_ans.get("exhausted", True):
-                break
+        neg_prompt = self.save_file['rebuttal_prompt'] \
+            .replace('##oppo_side##', 'Affirmative side') \
+            .replace('##oppo_opening##', self.aff_opening) \
+            .replace('##oppo_rebuttals##', '')
+        self.negative.add_event(neg_prompt)
+        neg_rebuttal = self.negative.ask()
+        self.negative.add_memory(neg_rebuttal)
+        self.neg_rebuttals.append(neg_rebuttal)
 
         print(f"===== SBD Final Judgment =====\n")
         judge_player = DebatePlayer(model_name=self.model_name, name='Judge', temperature=self.temperature, openai_api_key=self.openai_api_key, sleep_time=self.sleep_time, base_url=self.base_url, reasoning_effort=self.reasoning_effort)
@@ -318,7 +296,7 @@ def parse_args():
     parser.add_argument("-b", "--base-url", type=str, default=None, help="Custom base url (fallback: OPENAI_BASE_URL env)")
     parser.add_argument("--max-round", type=int, default=3, help="Maximum debate rounds")
     parser.add_argument("--reasoning-effort", type=str, default=None, choices=["none", "minimal", "low", "medium", "high"], help="Reasoning effort level (none to disable thinking)")
-    parser.add_argument("--sbd", action="store_true", default=False, help="Use Symmetric Blind Debate architecture (eliminates second-mover bias)")
+    parser.add_argument("--sbd", action="store_true", default=False, help="Use Symmetric Debate architecture (eliminates second-mover bias)")
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
 
     return parser.parse_args()

@@ -321,7 +321,7 @@ def parse_args():
     parser.add_argument("--sleep", "-s", type=float, default=1.0,
                        help="Sleep time between API calls")
     parser.add_argument("--theory", type=str, default="none",
-                       choices=["none", "none_few-shot"],
+                       choices=["none", "none_cot", "none_few-shot"],
                        help="Detection prompt variant")
     parser.add_argument("--reasoning-effort", type=str, default=None,
                        choices=["none", "low", "medium", "high"],

@@ -8,7 +8,13 @@ model2max_context = {
     "gpt-3.5-turbo": 3900,
     "text-davinci-003": 4096,
     "text-davinci-002": 4096,
+    "gpt-5": 128000,
+    "gpt-5.1": 128000,
     "gpt-5.2": 128000,
+    "openai/gpt-5": 128000,
+    "openai/gpt-5.1": 128000,
+    "openai/gpt-5.1-instant": 128000,
+    "openai/gpt-5.2": 128000,
     "deepseek-v4-flash": 393216,
     "deepseek-v4-pro": 393216,
 }
