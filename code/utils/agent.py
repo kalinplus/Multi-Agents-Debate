@@ -9,7 +9,7 @@ from .openai_utils import num_tokens_from_string, model2max_context
 
 DEBUG = os.environ.get("MAD_DEBUG", "").lower() in ("1", "true", "yes")
 
-support_models = ['gpt-3.5-turbo', 'gpt-3.5-turbo-0301', 'gpt-4', 'gpt-4-0314', 'gpt-5', 'gpt-5.1', 'gpt-5.2', 'openai/gpt-5', 'openai/gpt-5.1', 'openai/gpt-5.1-instant', 'openai/gpt-5.2', 'deepseek-v4-flash', 'deepseek-v4-pro']
+support_models = ['gpt-3.5-turbo', 'gpt-3.5-turbo-0301', 'gpt-4', 'gpt-4-0314', 'gpt-5', 'gpt-5.1', 'gpt-5.2', 'openai/gpt-5', 'openai/gpt-5.1', 'openai/gpt-5.1-instant', 'openai/gpt-5.1-thinking', 'openai/gpt-5.2', 'deepseek-v4-flash', 'deepseek-v4-pro']
 
 class Agent:
     def __init__(self, model_name: str, name: str, temperature: float, sleep_time: float=0, base_url: str=None, reasoning_effort: str=None) -> None:
@@ -30,6 +30,7 @@ class Agent:
         self.sleep_time = sleep_time
         self.base_url = base_url
         self.reasoning_effort = reasoning_effort
+        self.last_thinking = None
 
     @backoff.on_exception(backoff.expo, (RateLimitError, APIError, ServiceUnavailableError, APIConnectionError), max_tries=20, on_backoff=lambda details: print(f"[DEBUG] {details.get('exception', '')}") if DEBUG else None)
     def query(self, messages: "list[dict]", max_tokens: int, api_key: str, temperature: float, base_url: str=None) -> str:
@@ -79,7 +80,9 @@ class Agent:
                 elif self.reasoning_effort is not None:
                     kwargs["reasoning"] = {"effort": self.reasoning_effort}
                 response = openai.ChatCompletion.create(**kwargs)
-                gen = response['choices'][0]['message']['content']
+                message = response['choices'][0]['message']
+                self.last_thinking = message.get('reasoning_content') or message.get('reasoning') or None
+                gen = message['content']
             if DEBUG:
                 print(f"[DEBUG] {self.name} API response ({len(gen)} chars): {gen[:200]}")
             return gen

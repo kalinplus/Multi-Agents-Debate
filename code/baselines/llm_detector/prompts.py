@@ -55,18 +55,6 @@ Analyze the following text and determine whether it is AI-generated or human-wri
 Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
 """
 
-_TEMPLATE_COT = """\
-Analyze the following text and determine whether it is AI-generated or human-written.
-
-Let's think step by step.
-
-<source_text>
-{text}
-</source_text>
-
-Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
-"""
-
 _TEMPLATE_FEW_SHOT = """\
 {examples}
 
@@ -83,6 +71,5 @@ Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRI
 
 THEORY_PROMPTS = {
     "none": _TEMPLATE,
-    "none_cot": _TEMPLATE_COT,
     "none_few-shot": _TEMPLATE_FEW_SHOT.replace("{examples}", _EXAMPLES),
 }
