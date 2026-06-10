@@ -7,10 +7,10 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 set -a; . "$MAD_PATH/.env"; set +a
 
 # MAX_SAMPLES: -1 for all, or a positive number
-MAX_SAMPLES=5
+MAX_SAMPLES=1
 
 # MODEL: gpt-5.1 / deepseek-v4-flash / deepseek-v4-pro
-MODEL=openai/gpt-5
+MODEL=openai/gpt-5.1
 
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
 REASONING_EFFORT=
@@ -18,8 +18,8 @@ REASONING_EFFORT=
 # MAX_ROUND: number of rebuttal phases (2 = Phase 2 + optional Phase 3)
 MAX_ROUND=1
 
-# DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
-DATASETS=("test_detectrl_multillm")
+# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_evobench")
+DATASETS=("test_m4")
 
 # # RAID attacks: one type per entry, 10 samples each
 # RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space")

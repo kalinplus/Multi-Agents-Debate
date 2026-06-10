@@ -241,6 +241,7 @@ class DetectionDebate:
         print(f"===== SBD Phase 2 — Symmetric Rebuttal =====\n")
 
         aff_prompt = self.save_file['rebuttal_prompt'] \
+            .replace('##my_side##', 'Affirmative side') \
             .replace('##oppo_side##', 'Negative side') \
             .replace('##oppo_opening##', self.neg_opening) \
             .replace('##oppo_rebuttals##', '')
@@ -250,6 +251,7 @@ class DetectionDebate:
         self.aff_rebuttals.append(aff_rebuttal)
 
         neg_prompt = self.save_file['rebuttal_prompt'] \
+            .replace('##my_side##', 'Negative side') \
             .replace('##oppo_side##', 'Affirmative side') \
             .replace('##oppo_opening##', self.aff_opening) \
             .replace('##oppo_rebuttals##', '')

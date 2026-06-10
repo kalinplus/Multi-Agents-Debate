@@ -15,7 +15,7 @@ MAX_SAMPLES=-1
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
 REASONING_EFFORT=
 
-# METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) | "fast" (Fast-DetectGPT)
+# METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) 
 METHODS=("llm_detector")
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_evobench")
 DATASETS=("test_m4" "test_raid" "test_detectrl_multillm")

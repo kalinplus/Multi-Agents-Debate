@@ -12,7 +12,7 @@
 
     "neg_opening_prompt": "You believe the following text is human-written. Present your opening arguments explaining why you think it was written by a human.\n\nText:\n\"\"\"##source_text##\"\"\"",
 
-    "rebuttal_prompt": "Below are the ##oppo_side##'s arguments in this debate:\n\nOpening argument:\n\"\"\"##oppo_opening##\"\"\"\n\n##oppo_rebuttals##\n\nBased on the above, provide your rebuttal. Address their key points and strengthen your own position.",
+    "rebuttal_prompt": "You are ##my_side## in this debate. Below are the ##oppo_side##'s arguments:\n\nOpening argument:\n\"\"\"##oppo_opening##\"\"\"\n\n##oppo_rebuttals##\n\nBased on the above, provide your rebuttal. Address their key points and strengthen your own position.",
 
     "judge_final_prompt": "You are the final judge in an AI text detection debate. Review the complete debate history and make your final verdict.\n\nText under evaluation:\n\"\"\"##source_text##\"\"\"\n\nAffirmative side (argues AI-generated) opening:\n\"\"\"##aff_opening##\"\"\"\n\nNegative side (argues human-written) opening:\n\"\"\"##neg_opening##\"\"\"\n\nAffirmative side rebuttals:\n##aff_rebuttals##\n\nNegative side rebuttals:\n##neg_rebuttals##\n\nBased on the quality, depth, and specificity of arguments from both sides, make your final verdict.\n\nRespond in JSON: {\"verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0-1.0, \"Reason\": \"...\"}. Please strictly output in JSON format, do not output irrelevant content."
 }
