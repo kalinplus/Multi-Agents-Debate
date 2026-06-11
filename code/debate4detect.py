@@ -58,7 +58,9 @@ class DetectionDebate:
             base_url: str = None,
             reasoning_effort: str = None,
             sbd_mode: bool = False,
-            sbd_v2_mode: bool = False
+            sbd_v2_mode: bool = False,
+            sbd_v2_asym_mode: bool = False,
+            asym_swap_order: bool = False
         ) -> None:
         self.model_name = model_name
         self.temperature = temperature
@@ -70,6 +72,8 @@ class DetectionDebate:
         self.reasoning_effort = reasoning_effort
         self.sbd_mode = sbd_mode
         self.sbd_v2_mode = sbd_v2_mode
+        self.sbd_v2_asym_mode = sbd_v2_asym_mode
+        self.asym_swap_order = asym_swap_order
 
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
@@ -99,7 +103,7 @@ class DetectionDebate:
         #     self.create_base()
         # c) create 3 agents (with different prompts) and do round-1 debate
         self.creat_agents()
-        if self.sbd_v2_mode:
+        if self.sbd_v2_asym_mode or self.sbd_v2_mode:
             self.init_agents_sbd_v2()
         elif self.sbd_mode:
             self.init_agents_sbd()
@@ -112,7 +116,7 @@ class DetectionDebate:
         prompt_replace("base_prompt")
         prompt_replace("player_meta_prompt")
         prompt_replace("moderator_meta_prompt")
-        if self.sbd_v2_mode:
+        if self.sbd_v2_mode or self.sbd_v2_asym_mode:
             prompt_replace("aff_opening_prompt")
             prompt_replace("neg_opening_prompt")
         elif self.sbd_mode:
@@ -398,6 +402,123 @@ class DetectionDebate:
         for player in self.players:
             self.save_file['players'][player.name] = player.memory_lst
 
+    def _run_asymmetric_stage(self, stage_name: str):
+        """Run one asymmetric stage. Second speaker sees first speaker's current-round response.
+
+        Default order: Aff speaks first, Neg responds.
+        If self.asym_swap_order: Neg speaks first, Aff responds.
+        """
+        print(f"===== SBD-v2 Asymmetric Stage: {stage_name.capitalize()} =====\n")
+
+        debate_history = self._build_debate_history()
+        stage_instruction = self.save_file[f"stage_instruction_{stage_name}"]
+
+        if not self.asym_swap_order:
+            first_player, first_label = self.affirmative, "Affirmative side (argues AI-generated)"
+            second_player, second_label = self.negative, "Negative side (argues human-written)"
+            first_key, second_key = "aff_text", "neg_text"
+        else:
+            first_player, first_label = self.negative, "Negative side (argues human-written)"
+            second_player, second_label = self.affirmative, "Affirmative side (argues AI-generated)"
+            first_key, second_key = "neg_text", "aff_text"
+
+        # First speaker: sees only completed debate_history (same as symmetric)
+        first_prompt = self.save_file['stage_prompt'] \
+            .replace('##my_side##', first_label) \
+            .replace('##debate_history##', debate_history) \
+            .replace('##stage_name##', stage_name) \
+            .replace('##stage_instruction##', stage_instruction)
+        first_player.add_event(first_prompt)
+        first_response = first_player.ask()
+        first_player.add_memory(first_response)
+
+        # Second speaker: sees debate_history + first speaker's current response
+        opponent_current = (
+            f"{first_label} {stage_name} (just delivered):\n"
+            f"\"\"\"{first_response}\"\"\""
+        )
+        second_prompt = self.save_file['stage_prompt_asym'] \
+            .replace('##my_side##', second_label) \
+            .replace('##debate_history##', debate_history) \
+            .replace('##stage_name##', stage_name) \
+            .replace('##stage_instruction##', stage_instruction) \
+            .replace('##opponent_current_response##', opponent_current)
+        second_player.add_event(second_prompt)
+        second_response = second_player.ask()
+        second_player.add_memory(second_response)
+
+        # Append completed stage — keys always map aff_text→Aff, neg_text→Neg
+        stage_entry = {"stage_name": stage_name}
+        stage_entry[first_key] = first_response
+        stage_entry[second_key] = second_response
+        self.stage_history.append(stage_entry)
+
+    def run_sbd_v2_asym(self):
+        """4-stage asymmetric debate with dynamic early termination.
+
+        Opening is symmetric (both blind). Rebuttal/Free/Closing are asymmetric
+        (second speaker sees first speaker's current-round response).
+        """
+        STAGES = ["rebuttal", "free", "closing"]
+
+        # Check after opening
+        mod_result = self._moderator_check()
+        if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
+            print(f"===== SBD-v2-Asym: Moderator terminated after Opening =====\n")
+            self.save_file['success'] = True
+            self.save_file['verdict'] = mod_result['verdict']
+            self.save_file['confidence'] = mod_result.get('confidence', 0.0)
+            self.save_file['Reason'] = mod_result.get('reason', '')
+            self.save_file['analysis'] = self._moderator_analyze(mod_result['verdict'])
+            self.save_file['stages_completed'] = 1
+            self._save_players()
+            return
+
+        for i, stage_name in enumerate(STAGES):
+            self._run_asymmetric_stage(stage_name)
+            stages_so_far = i + 2
+
+            if stage_name != "closing":
+                mod_result = self._moderator_check()
+                if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
+                    print(f"===== SBD-v2-Asym: Moderator terminated after {stage_name.capitalize()} =====\n")
+                    self.save_file['success'] = True
+                    self.save_file['verdict'] = mod_result['verdict']
+                    self.save_file['confidence'] = mod_result.get('confidence', 0.0)
+                    self.save_file['Reason'] = mod_result.get('reason', '')
+                    self.save_file['analysis'] = self._moderator_analyze(mod_result['verdict'])
+                    self.save_file['stages_completed'] = stages_so_far
+                    self._save_players()
+                    return
+
+        # All 4 stages complete — judge final verdict
+        print(f"===== SBD-v2-Asym Final Judgment =====\n")
+        judge_player = DebatePlayer(
+            model_name=self.model_name, name='Judge',
+            temperature=self.temperature,
+            openai_api_key=self.openai_api_key,
+            sleep_time=self.sleep_time,
+            base_url=self.base_url,
+            reasoning_effort=self.reasoning_effort
+        )
+        judge_player.set_meta_prompt(self.save_file['moderator_meta_prompt'])
+
+        debate_history = self._build_debate_history()
+        judge_prompt = self.save_file['judge_final_prompt'] \
+            .replace('##debate_history##', debate_history)
+        judge_player.add_event(judge_prompt)
+        ans = judge_player.ask()
+        judge_player.add_memory(ans)
+
+        ans = extract_json(ans)
+        if ans is not None and ans.get("verdict", '') != '':
+            self.save_file['success'] = True
+            self.save_file.update(ans)
+
+        self.save_file['stages_completed'] = 4
+        self.players.append(judge_player)
+        self._save_players()
+
     def run_sbd_v2(self):
         """4-stage symmetric debate with dynamic early termination.
 
@@ -480,6 +601,8 @@ def parse_args():
     parser.add_argument("--reasoning-effort", type=str, default=None, choices=["none", "minimal", "low", "medium", "high"], help="Reasoning effort level (none to disable thinking)")
     parser.add_argument("--sbd", action="store_true", default=False, help="Use Symmetric Debate architecture (eliminates second-mover bias)")
     parser.add_argument("--sbd-v2", action="store_true", default=False, help="Use 4-stage symmetric debate with dynamic early termination")
+    parser.add_argument("--sbd-v2-asym", action="store_true", default=False, help="Use 4-stage asymmetric debate (second speaker sees first speaker's current response)")
+    parser.add_argument("--asym-swap", action="store_true", default=False, help="In asymmetric mode, reverse speaking order (Neg first, Aff responds)")
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
 
     return parser.parse_args()
@@ -495,7 +618,9 @@ if __name__ == "__main__":
     base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
 
     # load prompt template and data
-    if args.sbd_v2:
+    if args.sbd_v2_asym:
+        config_name = "config4detect_sbd_v2_asym.json"
+    elif args.sbd_v2:
         config_name = "config4detect_sbd_v2.json"
     elif args.sbd:
         config_name = "config4detect_sbd.json"
@@ -519,7 +644,10 @@ if __name__ == "__main__":
         all_labels.append("ai")
 
     # build output path: <output_root>/<method>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
-    if args.sbd_v2:
+    if args.sbd_v2_asym:
+        method_name = "sbd_v2_asym"
+        mode_suffix = "_sbd_v2_asym"
+    elif args.sbd_v2:
         method_name = "sbd_v2"
         mode_suffix = "_sbd_v2"
     elif args.sbd:
@@ -564,9 +692,11 @@ if __name__ == "__main__":
         # a) fill in the template, 
         # b) run baseline analysis for a verdict, 
         # c) create 3 agents and do round-1 debate
-        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2)
+        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, asym_swap_order=args.asym_swap)
 
-        if args.sbd_v2:
+        if args.sbd_v2_asym:
+            debate.run_sbd_v2_asym()
+        elif args.sbd_v2:
             debate.run_sbd_v2()
         elif args.sbd:
             debate.run_sbd()

@@ -102,8 +102,30 @@ Moderator 倾向把"引用了更多原文片段"等同于"更有说服力"，导
 
 这两个是独立于对称/非对称选择的架构贡献。
 
+## 进一步回退到 v1（2026-06-12）
+
+### 对比数据
+
+v1 之后又加了 3 处"强制英语"和 1 处 sufficiency prompt verbose 化。在 test_m4 和 test_raid 上对比（gpt-5.1-instant, 10 samples each）：
+
+| 配置 | M4 Acc | RAID Acc |
+|------|--------|----------|
+| v1（222404/221050） | 80% | 90% |
+| v1+英语+verbose（232428/233027） | 70% | 80% |
+
+v1 在两个 benchmark 上均更优。可能原因：强制英语指令占用了 prompt 注意力、改变了模型输出分布；sufficiency prompt 的额外 field 说明导致 Moderator JSON 格式更稳定但判断质量下降。
+
+### 回退内容
+
+撤销以下改动，恢复到 v1 状态（影响 `config4detect_sbd_v2.json` 和 `config4detect_sbd_v2_asym.json`）：
+
+1. ~~强制英语辩论~~ — 移除 `player_meta_prompt`、`moderator_meta_prompt`、`judge_final_prompt` 中的 "Always respond in English"
+2. ~~Sufficiency prompt verbose 化~~ — 恢复 v1 的精简 JSON schema（2 条 instruction，移除 `sufficient` 和 `reason` 的 field 说明）
+
+保留的改动不变：confidence 字段、Analysis 拆分、cross-examination 引导语。
+
 ## 下一步 TODO
 
-- [ ] 实现非对称辩论模式，用 M4 + RAID 对比对称 vs 非对称性能（量化后发优势）
-- [ ] 英语强制指令在 stage_prompt 中也加入
+- [x] 实现非对称辩论模式，用 M4 + RAID 对比对称 vs 非对称性能（量化后发优势）
+- [ ] 尝试取消 Free 阶段（3 阶段：Opening → Rebuttal → Closing），减少 moderator check 开销，对比 4 阶段性能
 - [ ] 用 gpt-5.1（非 instant）跑更大规模验证
