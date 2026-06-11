@@ -16,7 +16,7 @@ MODEL=openai/gpt-5.1-instant
 REASONING_EFFORT=
 
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet")
-DATASETS=("test_m4")
+DATASETS=("test_m4" "test_raid" "test_detectrl_multillm")
 
 for dataset in "${DATASETS[@]}"; do
     echo "===== Running $dataset (SBD-v2 mode) ====="

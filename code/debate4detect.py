@@ -374,6 +374,25 @@ class DetectionDebate:
 
         return result
 
+    def _moderator_analyze(self, verdict):
+        """Moderator provides comprehensive analysis for a given verdict."""
+        print(f"===== SBD-v2 Moderator Analysis =====\n")
+
+        debate_history = self._build_debate_history()
+
+        mod_prompt = self.save_file['moderator_analysis_prompt'] \
+            .replace('##verdict##', verdict) \
+            .replace('##debate_history##', debate_history)
+        self.moderator.add_event(mod_prompt)
+        mod_response = self.moderator.ask()
+        self.moderator.add_memory(mod_response)
+
+        result = extract_json(mod_response)
+        if result is None:
+            return ""
+
+        return result.get("analysis", "")
+
     def _save_players(self):
         """Save all players' memory to save_file."""
         for player in self.players:
@@ -396,7 +415,7 @@ class DetectionDebate:
             self.save_file['verdict'] = mod_result['verdict']
             self.save_file['confidence'] = mod_result.get('confidence', 0.0)
             self.save_file['Reason'] = mod_result.get('reason', '')
-            self.save_file['analysis'] = mod_result.get('analysis', '')
+            self.save_file['analysis'] = self._moderator_analyze(mod_result['verdict'])
             self.save_file['stages_completed'] = 1
             self._save_players()
             return
@@ -413,7 +432,7 @@ class DetectionDebate:
                     self.save_file['verdict'] = mod_result['verdict']
                     self.save_file['confidence'] = mod_result.get('confidence', 0.0)
                     self.save_file['Reason'] = mod_result.get('reason', '')
-                    self.save_file['analysis'] = mod_result.get('analysis', '')
+                    self.save_file['analysis'] = self._moderator_analyze(mod_result['verdict'])
                     self.save_file['stages_completed'] = stages_so_far
                     self._save_players()
                     return
