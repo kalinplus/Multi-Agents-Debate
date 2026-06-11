@@ -10,13 +10,13 @@ set -a; . "$MAD_PATH/.env"; set +a
 MAX_SAMPLES=1
 
 # MODEL: gpt-5.1 / deepseek-v4-flash / deepseek-v4-pro
-MODEL=openai/gpt-5.1
+MODEL=openai/gpt-5.1-instant
 
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
 REASONING_EFFORT=
 
 # MAX_ROUND: number of rebuttal phases (2 = Phase 2 + optional Phase 3)
-MAX_ROUND=1
+# MAX_ROUND=1
 
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_evobench")
 DATASETS=("test_m4")

@@ -30,6 +30,7 @@ from dataloader import DataLoader
 
 from utils.agent import Agent
 from utils.utils import compute_metrics, generate_report
+from utils.extract_json import extract_json
 
 
 NAME_LIST = [
@@ -56,7 +57,8 @@ class DetectionDebate:
             sleep_time: float = 0,
             base_url: str = None,
             reasoning_effort: str = None,
-            sbd_mode: bool = False
+            sbd_mode: bool = False,
+            sbd_v2_mode: bool = False
         ) -> None:
         self.model_name = model_name
         self.temperature = temperature
@@ -67,6 +69,7 @@ class DetectionDebate:
         self.base_url = base_url
         self.reasoning_effort = reasoning_effort
         self.sbd_mode = sbd_mode
+        self.sbd_v2_mode = sbd_v2_mode
 
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
@@ -96,7 +99,9 @@ class DetectionDebate:
         #     self.create_base()
         # c) create 3 agents (with different prompts) and do round-1 debate
         self.creat_agents()
-        if self.sbd_mode:
+        if self.sbd_v2_mode:
+            self.init_agents_sbd_v2()
+        elif self.sbd_mode:
             self.init_agents_sbd()
         else:
             self.init_agents()
@@ -107,7 +112,10 @@ class DetectionDebate:
         prompt_replace("base_prompt")
         prompt_replace("player_meta_prompt")
         prompt_replace("moderator_meta_prompt")
-        if self.sbd_mode:
+        if self.sbd_v2_mode:
+            prompt_replace("aff_opening_prompt")
+            prompt_replace("neg_opening_prompt")
+        elif self.sbd_mode:
             prompt_replace("aff_opening_prompt")
             prompt_replace("neg_opening_prompt")
             prompt_replace("judge_final_prompt")
@@ -285,6 +293,159 @@ class DetectionDebate:
         for player in self.players:
             self.save_file['players'][player.name] = player.memory_lst
 
+    def init_agents_sbd_v2(self):
+        """Stage 1: Opening — symmetric, both sides see only source_text."""
+        self.affirmative.set_meta_prompt(self.save_file['player_meta_prompt'])
+        self.negative.set_meta_prompt(self.save_file['player_meta_prompt'])
+        self.moderator.set_meta_prompt(self.save_file['moderator_meta_prompt'])
+
+        print(f"===== SBD-v2 Stage 1 — Opening =====\n")
+
+        self.affirmative.add_event(self.save_file['aff_opening_prompt'])
+        self.aff_opening = self.affirmative.ask()
+        self.affirmative.add_memory(self.aff_opening)
+
+        self.negative.add_event(self.save_file['neg_opening_prompt'])
+        self.neg_opening = self.negative.ask()
+        self.negative.add_memory(self.neg_opening)
+
+        self.stage_history = [
+            {"stage_name": "opening", "aff_text": self.aff_opening, "neg_text": self.neg_opening}
+        ]
+
+    def _build_debate_history(self):
+        """Assemble debate history string from all completed stages."""
+        parts = []
+        for entry in self.stage_history:
+            stage = entry["stage_name"]
+            parts.append(
+                f"Affirmative side (argues AI-generated) {stage}:\n\"\"\"{entry['aff_text']}\"\"\"\n\n"
+                f"Negative side (argues human-written) {stage}:\n\"\"\"{entry['neg_text']}\"\"\""
+            )
+        return "\n\n".join(parts)
+
+    def _run_symmetric_stage(self, stage_name: str):
+        """Run one symmetric stage. Both sides see only prior completed stages."""
+        print(f"===== SBD-v2 Stage: {stage_name.capitalize()} =====\n")
+
+        debate_history = self._build_debate_history()
+        stage_instruction = self.save_file[f"stage_instruction_{stage_name}"]
+
+        aff_prompt = self.save_file['stage_prompt'] \
+            .replace('##my_side##', 'Affirmative side (argues AI-generated)') \
+            .replace('##debate_history##', debate_history) \
+            .replace('##stage_name##', stage_name) \
+            .replace('##stage_instruction##', stage_instruction)
+        self.affirmative.add_event(aff_prompt)
+        aff_response = self.affirmative.ask()
+        self.affirmative.add_memory(aff_response)
+
+        neg_prompt = self.save_file['stage_prompt'] \
+            .replace('##my_side##', 'Negative side (argues human-written)') \
+            .replace('##debate_history##', debate_history) \
+            .replace('##stage_name##', stage_name) \
+            .replace('##stage_instruction##', stage_instruction)
+        self.negative.add_event(neg_prompt)
+        neg_response = self.negative.ask()
+        self.negative.add_memory(neg_response)
+
+        self.stage_history.append({
+            "stage_name": stage_name,
+            "aff_text": aff_response,
+            "neg_text": neg_response
+        })
+
+    def _moderator_check(self):
+        """Moderator evaluates sufficiency. Returns parsed dict."""
+        print(f"===== SBD-v2 Moderator Sufficiency Check =====\n")
+
+        debate_history = self._build_debate_history()
+
+        mod_prompt = self.save_file['moderator_sufficiency_prompt'] \
+            .replace('##debate_history##', debate_history)
+        self.moderator.add_event(mod_prompt)
+        mod_response = self.moderator.ask()
+        self.moderator.add_memory(mod_response)
+
+        result = extract_json(mod_response)
+        if result is None:
+            print(f"[WARN] Moderator JSON parsing failed, continuing to next stage")
+            return {"sufficient": False, "verdict": "", "reason": "parse_error"}
+
+        return result
+
+    def _save_players(self):
+        """Save all players' memory to save_file."""
+        for player in self.players:
+            self.save_file['players'][player.name] = player.memory_lst
+
+    def run_sbd_v2(self):
+        """4-stage symmetric debate with dynamic early termination.
+
+        Stages: Opening -> Rebuttal -> Free -> Closing
+        After stages 1-3, moderator checks sufficiency.
+        After stage 4, judge gives final verdict.
+        """
+        STAGES = ["rebuttal", "free", "closing"]
+
+        # Check after opening
+        mod_result = self._moderator_check()
+        if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
+            print(f"===== SBD-v2: Moderator terminated after Opening =====\n")
+            self.save_file['success'] = True
+            self.save_file['verdict'] = mod_result['verdict']
+            self.save_file['confidence'] = mod_result.get('confidence', 0.0)
+            self.save_file['Reason'] = mod_result.get('reason', '')
+            self.save_file['analysis'] = mod_result.get('analysis', '')
+            self.save_file['stages_completed'] = 1
+            self._save_players()
+            return
+
+        for i, stage_name in enumerate(STAGES):
+            self._run_symmetric_stage(stage_name)
+            stages_so_far = i + 2
+
+            if stage_name != "closing":
+                mod_result = self._moderator_check()
+                if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
+                    print(f"===== SBD-v2: Moderator terminated after {stage_name.capitalize()} =====\n")
+                    self.save_file['success'] = True
+                    self.save_file['verdict'] = mod_result['verdict']
+                    self.save_file['confidence'] = mod_result.get('confidence', 0.0)
+                    self.save_file['Reason'] = mod_result.get('reason', '')
+                    self.save_file['analysis'] = mod_result.get('analysis', '')
+                    self.save_file['stages_completed'] = stages_so_far
+                    self._save_players()
+                    return
+
+        # All 4 stages complete — judge final verdict
+        print(f"===== SBD-v2 Final Judgment =====\n")
+        judge_player = DebatePlayer(
+            model_name=self.model_name, name='Judge',
+            temperature=self.temperature,
+            openai_api_key=self.openai_api_key,
+            sleep_time=self.sleep_time,
+            base_url=self.base_url,
+            reasoning_effort=self.reasoning_effort
+        )
+        judge_player.set_meta_prompt(self.save_file['moderator_meta_prompt'])
+
+        debate_history = self._build_debate_history()
+        judge_prompt = self.save_file['judge_final_prompt'] \
+            .replace('##debate_history##', debate_history)
+        judge_player.add_event(judge_prompt)
+        ans = judge_player.ask()
+        judge_player.add_memory(ans)
+
+        ans = extract_json(ans)
+        if ans is not None and ans.get("verdict", '') != '':
+            self.save_file['success'] = True
+            self.save_file.update(ans)
+
+        self.save_file['stages_completed'] = 4
+        self.players.append(judge_player)
+        self._save_players()
+
 
 def parse_args():
     parser = argparse.ArgumentParser("", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -299,6 +460,7 @@ def parse_args():
     parser.add_argument("--max-round", type=int, default=3, help="Maximum debate rounds")
     parser.add_argument("--reasoning-effort", type=str, default=None, choices=["none", "minimal", "low", "medium", "high"], help="Reasoning effort level (none to disable thinking)")
     parser.add_argument("--sbd", action="store_true", default=False, help="Use Symmetric Debate architecture (eliminates second-mover bias)")
+    parser.add_argument("--sbd-v2", action="store_true", default=False, help="Use 4-stage symmetric debate with dynamic early termination")
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
 
     return parser.parse_args()
@@ -314,7 +476,9 @@ if __name__ == "__main__":
     base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
 
     # load prompt template and data
-    if args.sbd:
+    if args.sbd_v2:
+        config_name = "config4detect_sbd_v2.json"
+    elif args.sbd:
         config_name = "config4detect_sbd.json"
     elif os.environ.get("SWAP_STANCE"):
         config_name = "config4detect_swapped.json"
@@ -336,8 +500,15 @@ if __name__ == "__main__":
         all_labels.append("ai")
 
     # build output path: <output_root>/<method>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
-    method_name = "sbd" if args.sbd else "mad"
-    mode_suffix = "_sbd" if args.sbd else ""
+    if args.sbd_v2:
+        method_name = "sbd_v2"
+        mode_suffix = "_sbd_v2"
+    elif args.sbd:
+        method_name = "sbd"
+        mode_suffix = "_sbd"
+    else:
+        method_name = "mad"
+        mode_suffix = ""
     attack_suffix = f"_{args.attack_type}" if args.attack_type else ""
     param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}_round{args.max_round}"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -374,11 +545,11 @@ if __name__ == "__main__":
         # a) fill in the template, 
         # b) run baseline analysis for a verdict, 
         # c) create 3 agents and do round-1 debate
-        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd)
-        
-        # if round-1 debate verdict is empty, continue debating until get a verdict, 
-        # or reach max round and final judge.
-        if args.sbd:
+        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2)
+
+        if args.sbd_v2:
+            debate.run_sbd_v2()
+        elif args.sbd:
             debate.run_sbd()
         else:
             debate.run()
