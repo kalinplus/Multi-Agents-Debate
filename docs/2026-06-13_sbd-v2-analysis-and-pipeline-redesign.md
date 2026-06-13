@@ -110,12 +110,15 @@ Opening → Moderator(conservative, sufficient?)
 **Key design decisions:**
 
 1. **Moderator only at Opening**: Conservative check, only terminate for clearly one-sided cases
-   - High ROI: saves 3 calls per early termination (4 vs 7)
+   - Rationale: many samples are easy enough that a single round of opening arguments is sufficient; forcing them through Rebuttal + Free wastes 3-4 API calls without improving accuracy.
+   - High ROI: saves 4 calls per early termination (4 vs 8)
    - Low risk: wrong terminations get corrected by Judge at rebuttal+free stage
 
 2. **No moderator after Rebuttal/Free**: Cost savings negligible (1 call), not worth the complexity
 
 3. **Remove Closing**: No new information, pure repetition
+   - In human debates, Closing helps because debates span a long time and human judges have limited working memory.
+   - For LLM debates, the entire history fits in context and the Judge can re-read all arguments; repetition does not increase persuasiveness.
 
 4. **Keep Free**: Introduces genuinely new evidence in ~67% of cases, valuable for Judge
 
@@ -158,19 +161,76 @@ Stage guidance:
 - **Rebuttal**: "Both sides have completed a round of cross-examination. At this point you should be able to make a reliable judgment. Judge as sufficient unless both sides remain very evenly matched."
 - **Free**: "Three rounds of debate have been completed. Make a judgment now."
 
-### 5.2 Pipeline Simplification (TODO)
+### 5.2 Pipeline Simplification (Implemented)
 
-Implement the proposed pipeline:
+Implemented in `code/debate4detect.py`:
 - Remove Closing stage
 - Moderator check only after Opening
 - Rebuttal + Free are always run together if Opening doesn't terminate
-- Judge always makes final verdict
+- Judge always makes final verdict (unless `--mod-unified` is enabled)
 
-### 5.3 Moderator Split Ablation (TODO)
+Call counts:
+- Early path: Opening(2) + Moderator(1) + Judge(1) = **4 calls**
+- Full path: Opening(2) + Moderator(1) + Rebuttal(2) + Free(2) + Judge(1) = **8 calls**
+
+### 5.3 Judge Prompt Redesign (Implemented)
+
+Previously the Judge reused the Moderator's meta prompt and its user prompt instructed it to decide "based on the quality, depth, and specificity of arguments from both sides." This framed the Judge as a debate评委 rather than a fact-checker.
+
+Updated in `code/utils/config4detect_sbd_v2.json` and `code/utils/config4detect_sbd_v2_asym.json`:
+- Added a dedicated `judge_meta_prompt` containing the role definition and the original text under evaluation (system prompt).
+- Rewrote `judge_final_prompt` to present the debate content and ask the Judge to review the text under evaluation alongside the debate, comparing both sides' arguments.
+
+Rationale:
+- The debate is an information-mining process with fixed-position debaters; the Judge should use the debate as extracted evidence but ground the final verdict in the original text.
+- Splitting system (role + source text) and user (debate + task) matches the structure used by the other agents and makes the Judge's inputs explicit.
+
+### 5.4 Moderator Split Ablation (TODO)
 
 Two variants to test on same data:
 1. **Unified**: Moderator returns `{sufficient, verdict, confidence, reason}` (current)
 2. **Split**: Moderator returns `{sufficient, reason}`, Judge handles verdict
+
+### 5.5 Free Stage Ablation (TODO)
+
+Content analysis shows Free introduces new arguments in ~67% of cases, but empirical impact on accuracy is untested.
+- **With Free**: `Opening → Moderator → [Judge | Rebuttal → Free → Judge]` (4 calls early, 8 calls full)
+- **Without Free**: `Opening → Moderator → [Judge | Rebuttal → Judge]` (4 calls early, 6 calls full)
+- Run both on same 50-sample test subsets (M4, RAID)
+- Measure accuracy/F1 difference to justify the +2 call cost of Free
+
+### 5.6 Opening Early-Stop Ablation (TODO)
+
+Opening check saves 3 calls per early termination but RAID Opening accuracy is only ~80%.
+- **With Opening check**: `Opening → Moderator(conservative) → [Judge | Rebuttal → Free → Judge]` (4 calls early, 8 calls full)
+- **Without Opening check**: `Opening → Rebuttal → Free → Judge` (always 7 calls)
+- Key question: do wrong early terminations (especially on RAID) hurt overall accuracy?
+- Run both on same 50-sample test subsets (M4, RAID)
+- Cross-table: Opening accuracy by true label to see if false positives cluster on specific sample types
+
+### 5.7 Closing Stage Necessity Ablation (TODO)
+
+Closing is a human debate convention that may not transfer to LLM agents.
+
+**Why closing exists in human debates:**
+- Debates span tens of minutes with many arguments
+- Human cognitive limits make it hard to track and weigh all points
+- Closing reduces the judge's cognitive burden by distilling key arguments
+
+**Why closing may be unnecessary for LLM debates:**
+- Entire debate history is ~3000 tokens, well within context window
+- Judge (also an LLM) can perfectly re-read and re-weigh all prior arguments — no "forgetting"
+- LLMs don't treat repetition as weighting — seeing the same argument 3 times doesn't make it more convincing
+- Closing prompt explicitly forbids new arguments, so it can only repeat
+- Content analysis confirms: ~93% of closing responses are pure repetition
+
+**Key insight:** Not all human debate conventions transfer to LLM agents. Closing was designed for human cognitive limitations, not for LLM information processing. LLM agents have fundamentally different cognitive architectures.
+
+**Ablation design:**
+- **With Closing**: `Opening → Rebuttal → Free → Closing → Judge` (4 stages, 9 calls)
+- **Without Closing**: `Opening → Rebuttal → Free → Judge` (3 stages, 7 calls)
+- Run on same 50-sample test subsets (M4, RAID)
+- Also check: does closing HURT accuracy? Repetition might add noise and reduce signal-to-noise for Judge
 
 ## 6. Asym Design Note
 

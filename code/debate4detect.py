@@ -60,7 +60,8 @@ class DetectionDebate:
             sbd_mode: bool = False,
             sbd_v2_mode: bool = False,
             sbd_v2_asym_mode: bool = False,
-            asym_swap_order: bool = False
+            asym_swap_order: bool = False,
+            mod_unified: bool = False
         ) -> None:
         self.model_name = model_name
         self.temperature = temperature
@@ -74,6 +75,7 @@ class DetectionDebate:
         self.sbd_v2_mode = sbd_v2_mode
         self.sbd_v2_asym_mode = sbd_v2_asym_mode
         self.asym_swap_order = asym_swap_order
+        self.mod_unified = mod_unified
 
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
@@ -119,6 +121,7 @@ class DetectionDebate:
         if self.sbd_v2_mode or self.sbd_v2_asym_mode:
             prompt_replace("aff_opening_prompt")
             prompt_replace("neg_opening_prompt")
+            prompt_replace("judge_meta_prompt")
         elif self.sbd_mode:
             prompt_replace("aff_opening_prompt")
             prompt_replace("neg_opening_prompt")
@@ -364,16 +367,6 @@ class DetectionDebate:
             "Only the opening statements have been presented. "
             "Judge as sufficient if one side presents clearly stronger and more convincing arguments."
         ),
-        "Rebuttal": (
-            "Both sides have completed a round of cross-examination. At this point you should "
-            "be able to make a reliable judgment. Judge as sufficient unless both sides remain "
-            "very evenly matched with no clear weakness exposed."
-        ),
-        "Free": (
-            "Three rounds of debate have been completed (opening, rebuttal, free-form). "
-            "Make a judgment now — if no clear winner has emerged after this much argumentation, "
-            "further debate is unlikely to help."
-        ),
     }
 
     def _moderator_check(self, current_stage=""):
@@ -416,6 +409,32 @@ class DetectionDebate:
             return ""
 
         return result.get("analysis", "")
+
+    def _judge_final(self):
+        """Judge reviews debate history and gives final verdict."""
+        print(f"===== SBD-v2 Judge Final Verdict =====\n")
+        judge_player = DebatePlayer(
+            model_name=self.model_name, name='Judge',
+            temperature=self.temperature,
+            openai_api_key=self.openai_api_key,
+            sleep_time=self.sleep_time,
+            base_url=self.base_url,
+            reasoning_effort=self.reasoning_effort
+        )
+        judge_player.set_meta_prompt(self.save_file['judge_meta_prompt'])
+
+        debate_history = self._build_debate_history()
+        judge_prompt = self.save_file['judge_final_prompt'] \
+            .replace('##debate_history##', debate_history)
+        judge_player.add_event(judge_prompt)
+        ans = judge_player.ask()
+        judge_player.add_memory(ans)
+
+        ans = extract_json(ans)
+        if ans is not None and ans.get("verdict", ""):
+            self.save_file['success'] = True
+            self.save_file.update(ans)
+        self.players.append(judge_player)
 
     def _save_players(self):
         """Save all players' memory to save_file."""
@@ -474,136 +493,73 @@ class DetectionDebate:
         self.stage_history.append(stage_entry)
 
     def run_sbd_v2_asym(self):
-        """4-stage asymmetric debate with dynamic early termination.
+        """3-stage asymmetric debate with Opening-only moderator check.
 
-        Opening is symmetric (both blind). Rebuttal/Free/Closing are asymmetric
-        (second speaker sees first speaker's current-round response).
+        Pipeline:
+          Opening -> Moderator(sufficient?)
+            Yes (split) -> Judge (final verdict)
+            Yes (unified) -> use Moderator verdict directly
+            No  -> Rebuttal -> Free -> Judge (final verdict)
         """
-        STAGES = ["rebuttal", "free", "closing"]
-
         # Check after opening
         mod_result = self._moderator_check(current_stage="Opening")
-        if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
-            print(f"===== SBD-v2-Asym: Moderator terminated after Opening =====\n")
-            self.save_file['success'] = True
-            self.save_file['verdict'] = mod_result['verdict']
-            self.save_file['confidence'] = mod_result.get('confidence', 0.0)
-            self.save_file['Reason'] = mod_result.get('reason', '')
-            self.save_file['analysis'] = self._moderator_analyze(mod_result['verdict'])
+        if mod_result.get("sufficient", False):
+            if self.mod_unified:
+                print(f"===== SBD-v2-Asym: Moderator sufficient (unified), using mod verdict =====\n")
+                self.save_file['success'] = True
+                self.save_file['verdict'] = mod_result['verdict']
+                self.save_file['confidence'] = mod_result.get('confidence', 0.0)
+                self.save_file['Reason'] = mod_result.get('reason', '')
+                self.save_file['stages_completed'] = 1
+                self._save_players()
+                return
+            print(f"===== SBD-v2-Asym: Moderator sufficient after Opening, skip to Judge =====\n")
             self.save_file['stages_completed'] = 1
+            self._judge_final()
             self._save_players()
             return
 
-        for i, stage_name in enumerate(STAGES):
+        # Rebuttal + Free (asymmetric), then Judge
+        for stage_name in ["rebuttal", "free"]:
             self._run_asymmetric_stage(stage_name)
-            stages_so_far = i + 2
 
-            if stage_name != "closing":
-                mod_result = self._moderator_check(current_stage=stage_name.capitalize())
-                if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
-                    print(f"===== SBD-v2-Asym: Moderator terminated after {stage_name.capitalize()} =====\n")
-                    self.save_file['success'] = True
-                    self.save_file['verdict'] = mod_result['verdict']
-                    self.save_file['confidence'] = mod_result.get('confidence', 0.0)
-                    self.save_file['Reason'] = mod_result.get('reason', '')
-                    self.save_file['analysis'] = self._moderator_analyze(mod_result['verdict'])
-                    self.save_file['stages_completed'] = stages_so_far
-                    self._save_players()
-                    return
-
-        # All 4 stages complete — judge final verdict
-        print(f"===== SBD-v2-Asym Final Judgment =====\n")
-        judge_player = DebatePlayer(
-            model_name=self.model_name, name='Judge',
-            temperature=self.temperature,
-            openai_api_key=self.openai_api_key,
-            sleep_time=self.sleep_time,
-            base_url=self.base_url,
-            reasoning_effort=self.reasoning_effort
-        )
-        judge_player.set_meta_prompt(self.save_file['moderator_meta_prompt'])
-
-        debate_history = self._build_debate_history()
-        judge_prompt = self.save_file['judge_final_prompt'] \
-            .replace('##debate_history##', debate_history)
-        judge_player.add_event(judge_prompt)
-        ans = judge_player.ask()
-        judge_player.add_memory(ans)
-
-        ans = extract_json(ans)
-        if ans is not None and ans.get("verdict", '') != '':
-            self.save_file['success'] = True
-            self.save_file.update(ans)
-
-        self.save_file['stages_completed'] = 4
-        self.players.append(judge_player)
+        self.save_file['stages_completed'] = 3
+        self._judge_final()
         self._save_players()
 
     def run_sbd_v2(self):
-        """4-stage symmetric debate with dynamic early termination.
+        """3-stage symmetric debate with Opening-only moderator check.
 
-        Stages: Opening -> Rebuttal -> Free -> Closing
-        After stages 1-3, moderator checks sufficiency.
-        After stage 4, judge gives final verdict.
+        Pipeline:
+          Opening -> Moderator(sufficient?)
+            Yes (split) -> Judge (final verdict)
+            Yes (unified) -> use Moderator verdict directly
+            No  -> Rebuttal -> Free -> Judge (final verdict)
         """
-        STAGES = ["rebuttal", "free", "closing"]
-
         # Check after opening
         mod_result = self._moderator_check(current_stage="Opening")
-        if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
-            print(f"===== SBD-v2: Moderator terminated after Opening =====\n")
-            self.save_file['success'] = True
-            self.save_file['verdict'] = mod_result['verdict']
-            self.save_file['confidence'] = mod_result.get('confidence', 0.0)
-            self.save_file['Reason'] = mod_result.get('reason', '')
-            self.save_file['analysis'] = self._moderator_analyze(mod_result['verdict'])
+        if mod_result.get("sufficient", False):
+            if self.mod_unified:
+                print(f"===== SBD-v2: Moderator sufficient (unified), using mod verdict =====\n")
+                self.save_file['success'] = True
+                self.save_file['verdict'] = mod_result['verdict']
+                self.save_file['confidence'] = mod_result.get('confidence', 0.0)
+                self.save_file['Reason'] = mod_result.get('reason', '')
+                self.save_file['stages_completed'] = 1
+                self._save_players()
+                return
+            print(f"===== SBD-v2: Moderator sufficient after Opening, skip to Judge =====\n")
             self.save_file['stages_completed'] = 1
+            self._judge_final()
             self._save_players()
             return
 
-        for i, stage_name in enumerate(STAGES):
+        # Rebuttal + Free, then Judge
+        for stage_name in ["rebuttal", "free"]:
             self._run_symmetric_stage(stage_name)
-            stages_so_far = i + 2
 
-            if stage_name != "closing":
-                mod_result = self._moderator_check(current_stage=stage_name.capitalize())
-                if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
-                    print(f"===== SBD-v2: Moderator terminated after {stage_name.capitalize()} =====\n")
-                    self.save_file['success'] = True
-                    self.save_file['verdict'] = mod_result['verdict']
-                    self.save_file['confidence'] = mod_result.get('confidence', 0.0)
-                    self.save_file['Reason'] = mod_result.get('reason', '')
-                    self.save_file['analysis'] = self._moderator_analyze(mod_result['verdict'])
-                    self.save_file['stages_completed'] = stages_so_far
-                    self._save_players()
-                    return
-
-        # All 4 stages complete — judge final verdict
-        print(f"===== SBD-v2 Final Judgment =====\n")
-        judge_player = DebatePlayer(
-            model_name=self.model_name, name='Judge',
-            temperature=self.temperature,
-            openai_api_key=self.openai_api_key,
-            sleep_time=self.sleep_time,
-            base_url=self.base_url,
-            reasoning_effort=self.reasoning_effort
-        )
-        judge_player.set_meta_prompt(self.save_file['moderator_meta_prompt'])
-
-        debate_history = self._build_debate_history()
-        judge_prompt = self.save_file['judge_final_prompt'] \
-            .replace('##debate_history##', debate_history)
-        judge_player.add_event(judge_prompt)
-        ans = judge_player.ask()
-        judge_player.add_memory(ans)
-
-        ans = extract_json(ans)
-        if ans is not None and ans.get("verdict", '') != '':
-            self.save_file['success'] = True
-            self.save_file.update(ans)
-
-        self.save_file['stages_completed'] = 4
-        self.players.append(judge_player)
+        self.save_file['stages_completed'] = 3
+        self._judge_final()
         self._save_players()
 
 
@@ -624,6 +580,7 @@ def parse_args():
     parser.add_argument("--sbd-v2-asym", action="store_true", default=False, help="Use 4-stage asymmetric debate (second speaker sees first speaker's current response)")
     parser.add_argument("--asym-swap", action="store_true", default=False, help="In asymmetric mode, reverse speaking order (Neg first, Aff responds)")
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
+    parser.add_argument("--mod-unified", action="store_true", default=False, help="Unified moderator: returns verdict directly when sufficient (no Judge)")
 
     return parser.parse_args()
 
@@ -712,7 +669,7 @@ if __name__ == "__main__":
         # a) fill in the template, 
         # b) run baseline analysis for a verdict, 
         # c) create 3 agents and do round-1 debate
-        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, asym_swap_order=args.asym_swap)
+        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified)
 
         if args.sbd_v2_asym:
             debate.run_sbd_v2_asym()
