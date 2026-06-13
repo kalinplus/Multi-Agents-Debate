@@ -359,14 +359,34 @@ class DetectionDebate:
             "neg_text": neg_response
         })
 
-    def _moderator_check(self):
+    STAGE_GUIDANCE = {
+        "Opening": (
+            "Only the opening statements have been presented. "
+            "Judge as sufficient if one side presents clearly stronger and more convincing arguments."
+        ),
+        "Rebuttal": (
+            "Both sides have completed a round of cross-examination. At this point you should "
+            "be able to make a reliable judgment. Judge as sufficient unless both sides remain "
+            "very evenly matched with no clear weakness exposed."
+        ),
+        "Free": (
+            "Three rounds of debate have been completed (opening, rebuttal, free-form). "
+            "Make a judgment now — if no clear winner has emerged after this much argumentation, "
+            "further debate is unlikely to help."
+        ),
+    }
+
+    def _moderator_check(self, current_stage=""):
         """Moderator evaluates sufficiency. Returns parsed dict."""
-        print(f"===== SBD-v2 Moderator Sufficiency Check =====\n")
+        print(f"===== SBD-v2 Moderator Sufficiency Check (after {current_stage}) =====\n")
 
         debate_history = self._build_debate_history()
 
+        stage_guidance = self.STAGE_GUIDANCE.get(current_stage, "")
         mod_prompt = self.save_file['moderator_sufficiency_prompt'] \
-            .replace('##debate_history##', debate_history)
+            .replace('##debate_history##', debate_history) \
+            .replace('##current_stage##', current_stage) \
+            .replace('##stage_guidance##', stage_guidance)
         self.moderator.add_event(mod_prompt)
         mod_response = self.moderator.ask()
         self.moderator.add_memory(mod_response)
@@ -462,7 +482,7 @@ class DetectionDebate:
         STAGES = ["rebuttal", "free", "closing"]
 
         # Check after opening
-        mod_result = self._moderator_check()
+        mod_result = self._moderator_check(current_stage="Opening")
         if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
             print(f"===== SBD-v2-Asym: Moderator terminated after Opening =====\n")
             self.save_file['success'] = True
@@ -479,7 +499,7 @@ class DetectionDebate:
             stages_so_far = i + 2
 
             if stage_name != "closing":
-                mod_result = self._moderator_check()
+                mod_result = self._moderator_check(current_stage=stage_name.capitalize())
                 if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
                     print(f"===== SBD-v2-Asym: Moderator terminated after {stage_name.capitalize()} =====\n")
                     self.save_file['success'] = True
@@ -529,7 +549,7 @@ class DetectionDebate:
         STAGES = ["rebuttal", "free", "closing"]
 
         # Check after opening
-        mod_result = self._moderator_check()
+        mod_result = self._moderator_check(current_stage="Opening")
         if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
             print(f"===== SBD-v2: Moderator terminated after Opening =====\n")
             self.save_file['success'] = True
@@ -546,7 +566,7 @@ class DetectionDebate:
             stages_so_far = i + 2
 
             if stage_name != "closing":
-                mod_result = self._moderator_check()
+                mod_result = self._moderator_check(current_stage=stage_name.capitalize())
                 if mod_result.get("sufficient", False) and mod_result.get("verdict", ""):
                     print(f"===== SBD-v2: Moderator terminated after {stage_name.capitalize()} =====\n")
                     self.save_file['success'] = True
