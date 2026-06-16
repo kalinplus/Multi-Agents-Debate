@@ -616,12 +616,14 @@ if __name__ == "__main__":
 
     all_texts = []
     all_labels = []
-    for text in data["original"]:
-        all_texts.append(text)
-        all_labels.append("human")
-    for text in data["sampled"]:
-        all_texts.append(text)
-        all_labels.append("ai")
+    if args.sample_label in ("both", "human"):
+        for text in data["original"]:
+            all_texts.append(text)
+            all_labels.append("human")
+    if args.sample_label in ("both", "ai"):
+        for text in data["sampled"]:
+            all_texts.append(text)
+            all_labels.append("ai")
 
     # build output path: <output_root>/<method>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
     if args.sbd_v2_asym:
