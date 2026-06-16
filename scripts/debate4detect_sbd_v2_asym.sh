@@ -7,7 +7,7 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 set -a; . "$MAD_PATH/.env"; set +a
 
 # MAX_SAMPLES: -1 for all, or a positive number
-MAX_SAMPLES=25
+MAX_SAMPLES=50
 
 # MODEL: gpt-5.1 / deepseek-v4-flash / deepseek-v4-pro
 MODEL=openai/gpt-5.1-thinking
