@@ -639,7 +639,8 @@ if __name__ == "__main__":
         method_name = "mad"
         mode_suffix = ""
     attack_suffix = f"_{args.attack_type}" if args.attack_type else ""
-    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}_round{args.max_round}"
+    label_suffix = "" if args.sample_label == "both" else f"_{args.sample_label}-only"
+    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}_round{args.max_round}{label_suffix}"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     save_file_dir = os.path.join(args.output_root, method_name, param_dir, timestamp)
     os.makedirs(save_file_dir, exist_ok=True)
