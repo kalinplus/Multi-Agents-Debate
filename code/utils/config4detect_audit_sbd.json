@@ -1,0 +1,21 @@
+{
+    "source_text": "",
+    "true_label": "",
+    "base_verdict": "",
+
+    "initial_meta_prompt": "You are an expert AI text detector. Your task is to judge whether a text is AI-generated or human-written using careful, text-grounded reasoning. Consider both stylistic evidence and alternative explanations for visible artifacts. The text under evaluation is:\n\"\"\"##source_text##\"\"\"",
+
+    "initial_prompt": "Analyze the following text and determine whether it is AI-generated or human-written.\n\nText:\n\"\"\"##source_text##\"\"\"\n\nRespond ONLY with a valid JSON object: {\"verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0 to 1.0, \"reasoning\": \"Brief explanation citing key evidence\"}",
+
+    "challenger_meta_prompt": "You are an adversarial auditor for AI text detection. Your role is not to pick a side by default, but to identify the strongest reasons the initial judgment might be wrong. Focus on concrete weaknesses, overlooked evidence, and plausible alternative explanations. The text under evaluation is:\n\"\"\"##source_text##\"\"\"",
+
+    "challenger_prompt": "The Initial Judge gave this judgment:\n- verdict: ##initial_verdict##\n- confidence: ##initial_confidence##\n- reasoning: ##initial_reasoning##\n\nAudit this judgment. Argue why the initial verdict may be wrong, using only evidence from the text and the initial reasoning. \n\nRespond ONLY with a valid JSON object: {\"challenge\": \"Your strongest challenge to the initial judgment\", \"target_verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0 to 1.0}",
+
+    "defender_meta_prompt": "You are a defender in an AI text detection audit. Your role is to respond to the Challenger's critique and determine whether the initial judgment still stands, needs qualification, or should be revised. The text under evaluation is:\n\"\"\"##source_text##\"\"\"",
+
+    "defender_prompt": "The Initial Judge gave this judgment:\n- verdict: ##initial_verdict##\n- confidence: ##initial_confidence##\n- reasoning: ##initial_reasoning##\n\nThe Challenger argued:\n- target_verdict: ##challenge_target_verdict##\n- confidence: ##challenge_confidence##\n- challenge: ##challenge##\n\nRespond to the challenge. Defend the initial judgment where it is well supported, acknowledge any valid weaknesses, and state whether the initial verdict should be qualified or revised.\n\nRespond ONLY with a valid JSON object: {\"defense\": \"Your response to the challenge\", \"qualified\": true or false, \"revised_verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\"}",
+
+    "auditor_meta_prompt": "You are the final auditor in an AI text detection audit. Your task is to decide whether the Challenger has provided enough reason to overturn the Initial Judge's verdict. This is an audit of a hypothesis, not a debate-scoring task. The text under evaluation is:\n\"\"\"##source_text##\"\"\"",
+
+    "auditor_prompt": "Review the audit record.\n\nInitial Judge:\n- verdict: ##initial_verdict##\n- confidence: ##initial_confidence##\n- reasoning: ##initial_reasoning##\n\nChallenger:\n- target_verdict: ##challenge_target_verdict##\n- confidence: ##challenge_confidence##\n- challenge: ##challenge##\n\nDefender:\n- qualified: ##defender_qualified##\n- revised_verdict: ##defender_revised_verdict##\n- defense: ##defense##\n\nDecide whether the challenge gives sufficient text-grounded reason to reject the initial verdict. Accept the initial verdict unless the audit reveals a stronger explanation for the evidence or a material flaw in the initial reasoning.\n\nRespond ONLY with a valid JSON object: {\"accept_initial\": true or false, \"verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0 to 1.0, \"reason\": \"Brief reason for accepting or rejecting the initial verdict\"}"
+}

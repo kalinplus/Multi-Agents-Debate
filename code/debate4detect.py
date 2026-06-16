@@ -60,6 +60,7 @@ class DetectionDebate:
             sbd_mode: bool = False,
             sbd_v2_mode: bool = False,
             sbd_v2_asym_mode: bool = False,
+            audit_sbd_mode: bool = False,
             asym_swap_order: bool = False,
             mod_unified: bool = False
         ) -> None:
@@ -74,6 +75,7 @@ class DetectionDebate:
         self.sbd_mode = sbd_mode
         self.sbd_v2_mode = sbd_v2_mode
         self.sbd_v2_asym_mode = sbd_v2_asym_mode
+        self.audit_sbd_mode = audit_sbd_mode
         self.asym_swap_order = asym_swap_order
         self.mod_unified = mod_unified
 
@@ -104,18 +106,34 @@ class DetectionDebate:
         # if self.save_file['base_verdict'] == "":
         #     self.create_base()
         # c) create 3 agents (with different prompts) and do round-1 debate
-        self.creat_agents()
-        if self.sbd_v2_asym_mode or self.sbd_v2_mode:
+        if self.audit_sbd_mode:
+            self.init_agents_audit_sbd()
+        elif self.sbd_v2_asym_mode or self.sbd_v2_mode:
+            self.creat_agents()
             self.init_agents_sbd_v2()
         elif self.sbd_mode:
+            self.creat_agents()
             self.init_agents_sbd()
         else:
+            self.creat_agents()
             self.init_agents()
 
     def init_prompt(self):
         def prompt_replace(key):
-            self.save_file[key] = self.save_file[key].replace("##source_text##", self.save_file["source_text"])
+            if key in self.save_file and isinstance(self.save_file[key], str):
+                self.save_file[key] = self.save_file[key].replace("##source_text##", self.save_file["source_text"])
+
         prompt_replace("base_prompt")
+        if self.audit_sbd_mode:
+            prompt_replace("initial_meta_prompt")
+            prompt_replace("initial_prompt")
+            prompt_replace("challenger_meta_prompt")
+            prompt_replace("challenger_prompt")
+            prompt_replace("defender_meta_prompt")
+            prompt_replace("defender_prompt")
+            prompt_replace("auditor_meta_prompt")
+            prompt_replace("auditor_prompt")
+            return
         prompt_replace("player_meta_prompt")
         prompt_replace("moderator_meta_prompt")
         if self.sbd_v2_mode or self.sbd_v2_asym_mode:
@@ -173,6 +191,30 @@ class DetectionDebate:
         self.mod_ans = self.moderator.ask()
         self.moderator.add_memory(self.mod_ans)
         self.mod_ans = eval(self.mod_ans)
+
+    def init_agents_audit_sbd(self):
+        """Create audit-SBD agents without starting the pipeline."""
+        self.players = [
+            DebatePlayer(
+                model_name=self.model_name,
+                name=name,
+                temperature=self.temperature,
+                openai_api_key=self.openai_api_key,
+                sleep_time=self.sleep_time,
+                base_url=self.base_url,
+                reasoning_effort=self.reasoning_effort,
+            )
+            for name in ["Initial Judge", "Challenger", "Defender", "Auditor"]
+        ]
+        self.initial_judge = self.players[0]
+        self.challenger = self.players[1]
+        self.defender = self.players[2]
+        self.auditor = self.players[3]
+
+        self.initial_judge.set_meta_prompt(self.save_file["initial_meta_prompt"])
+        self.challenger.set_meta_prompt(self.save_file["challenger_meta_prompt"])
+        self.defender.set_meta_prompt(self.save_file["defender_meta_prompt"])
+        self.auditor.set_meta_prompt(self.save_file["auditor_meta_prompt"])
 
     def init_agents_sbd(self):
         self.affirmative.set_meta_prompt(self.save_file['player_meta_prompt'])
@@ -299,6 +341,115 @@ class DetectionDebate:
 
         for player in self.players:
             self.save_file['players'][player.name] = player.memory_lst
+
+    def _audit_initial_judge(self):
+        """Run the initial single-model judgment."""
+        print(f"===== Audit-SBD Initial Judge =====\n")
+
+        self.initial_judge.add_event(self.save_file["initial_prompt"])
+        response = self.initial_judge.ask()
+        self.initial_judge.add_memory(response)
+
+        result = extract_json(response)
+        if result is None:
+            print("[WARN] Initial Judge JSON parsing failed")
+            result = {"verdict": "", "confidence": 0.0, "reasoning": "parse_error"}
+
+        self.save_file["initial_verdict"] = result.get("verdict", "")
+        self.save_file["initial_confidence"] = result.get("confidence", 0.0)
+        self.save_file["initial_reasoning"] = result.get("reasoning", "")
+        return result
+
+    def _audit_challenge(self, initial_result):
+        """Ask the challenger to audit the initial judgment."""
+        print(f"===== Audit-SBD Challenger =====\n")
+
+        prompt = self.save_file["challenger_prompt"] \
+            .replace("##initial_verdict##", initial_result.get("verdict", "")) \
+            .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
+            .replace("##initial_reasoning##", initial_result.get("reasoning", ""))
+        self.challenger.add_event(prompt)
+        response = self.challenger.ask()
+        self.challenger.add_memory(response)
+
+        result = extract_json(response)
+        if result is None:
+            print("[WARN] Challenger JSON parsing failed")
+            result = {"challenge": "parse_error", "target_verdict": "", "confidence": 0.0}
+
+        self.save_file["challenge"] = result.get("challenge", "")
+        self.save_file["challenge_target_verdict"] = result.get("target_verdict", "")
+        return result
+
+    def _audit_defend(self, initial_result, challenge_result):
+        """Ask the defender to respond to the challenge."""
+        print(f"===== Audit-SBD Defender =====\n")
+
+        prompt = self.save_file["defender_prompt"] \
+            .replace("##initial_verdict##", initial_result.get("verdict", "")) \
+            .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
+            .replace("##initial_reasoning##", initial_result.get("reasoning", "")) \
+            .replace("##challenge##", challenge_result.get("challenge", "")) \
+            .replace("##challenge_target_verdict##", challenge_result.get("target_verdict", "")) \
+            .replace("##challenge_confidence##", str(challenge_result.get("confidence", 0.0)))
+        self.defender.add_event(prompt)
+        response = self.defender.ask()
+        self.defender.add_memory(response)
+
+        result = extract_json(response)
+        if result is None:
+            print("[WARN] Defender JSON parsing failed")
+            result = {"defense": "parse_error", "qualified": False, "revised_verdict": initial_result.get("verdict", "")}
+
+        self.save_file["defense"] = result.get("defense", "")
+        self.save_file["defender_qualified"] = result.get("qualified", False)
+        return result
+
+    def _audit_final(self, initial_result, challenge_result, defense_result):
+        """Run the final auditor decision."""
+        print(f"===== Audit-SBD Auditor Final Verdict =====\n")
+
+        prompt = self.save_file["auditor_prompt"] \
+            .replace("##initial_verdict##", initial_result.get("verdict", "")) \
+            .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
+            .replace("##initial_reasoning##", initial_result.get("reasoning", "")) \
+            .replace("##challenge##", challenge_result.get("challenge", "")) \
+            .replace("##challenge_target_verdict##", challenge_result.get("target_verdict", "")) \
+            .replace("##challenge_confidence##", str(challenge_result.get("confidence", 0.0))) \
+            .replace("##defense##", defense_result.get("defense", "")) \
+            .replace("##defender_qualified##", str(defense_result.get("qualified", False))) \
+            .replace("##defender_revised_verdict##", defense_result.get("revised_verdict", ""))
+        self.auditor.add_event(prompt)
+        response = self.auditor.ask()
+        self.auditor.add_memory(response)
+
+        result = extract_json(response)
+        if result is None:
+            print("[WARN] Auditor JSON parsing failed")
+            result = {
+                "accept_initial": True,
+                "verdict": initial_result.get("verdict", ""),
+                "confidence": initial_result.get("confidence", 0.0),
+                "reason": "parse_error; fallback_to_initial",
+            }
+
+        self.save_file["accept_initial"] = result.get("accept_initial", False)
+        self.save_file["verdict"] = result.get("verdict", "")
+        self.save_file["confidence"] = result.get("confidence", 0.0)
+        self.save_file["Reason"] = result.get("reason", "")
+        self.save_file["audit_reason"] = result.get("reason", "")
+        if self.save_file["verdict"]:
+            self.save_file["success"] = True
+        return result
+
+    def run_audit_sbd(self):
+        """Run one audit-SBD challenge/defense/audit cycle."""
+        initial_result = self._audit_initial_judge()
+        challenge_result = self._audit_challenge(initial_result)
+        defense_result = self._audit_defend(initial_result, challenge_result)
+        self._audit_final(initial_result, challenge_result, defense_result)
+        self.save_file["stages_completed"] = "audit_round1"
+        self._save_players()
 
     def init_agents_sbd_v2(self):
         """Stage 1: Opening — symmetric, both sides see only source_text."""
@@ -578,6 +729,7 @@ def parse_args():
     parser.add_argument("--sbd", action="store_true", default=False, help="Use Symmetric Debate architecture (eliminates second-mover bias)")
     parser.add_argument("--sbd-v2", action="store_true", default=False, help="Use 4-stage symmetric debate with dynamic early termination")
     parser.add_argument("--sbd-v2-asym", action="store_true", default=False, help="Use 4-stage asymmetric debate (second speaker sees first speaker's current response)")
+    parser.add_argument("--audit-sbd", action="store_true", default=False, help="Use Audit-SBD architecture with initial judgment plus adversarial audit")
     parser.add_argument("--asym-swap", action="store_true", default=False, help="In asymmetric mode, reverse speaking order (Neg first, Aff responds)")
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
     parser.add_argument("--mod-unified", action="store_true", default=False, help="Unified moderator: returns verdict directly when sufficient (no Judge)")
@@ -598,7 +750,9 @@ if __name__ == "__main__":
     base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
 
     # load prompt template and data
-    if args.sbd_v2_asym:
+    if args.audit_sbd:
+        config_name = "config4detect_audit_sbd.json"
+    elif args.sbd_v2_asym:
         config_name = "config4detect_sbd_v2_asym.json"
     elif args.sbd_v2:
         config_name = "config4detect_sbd_v2.json"
@@ -626,21 +780,29 @@ if __name__ == "__main__":
             all_labels.append("ai")
 
     # build output path: <output_root>/<method>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
-    if args.sbd_v2_asym:
+    if args.audit_sbd:
+        method_name = "audit_sbd"
+        mode_suffix = "_audit_sbd"
+        round_value = 1
+    elif args.sbd_v2_asym:
         method_name = "sbd_v2_asym"
         mode_suffix = "_sbd_v2_asym"
+        round_value = args.max_round
     elif args.sbd_v2:
         method_name = "sbd_v2"
         mode_suffix = "_sbd_v2"
+        round_value = args.max_round
     elif args.sbd:
         method_name = "sbd"
         mode_suffix = "_sbd"
+        round_value = args.max_round
     else:
         method_name = "mad"
         mode_suffix = ""
+        round_value = args.max_round
     attack_suffix = f"_{args.attack_type}" if args.attack_type else ""
     label_suffix = "" if args.sample_label == "both" else f"_{args.sample_label}-only"
-    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}_round{args.max_round}{label_suffix}"
+    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}_round{round_value}{label_suffix}"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     save_file_dir = os.path.join(args.output_root, method_name, param_dir, timestamp)
     os.makedirs(save_file_dir, exist_ok=True)
@@ -675,9 +837,11 @@ if __name__ == "__main__":
         # a) fill in the template, 
         # b) run baseline analysis for a verdict, 
         # c) create 3 agents and do round-1 debate
-        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified)
+        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified)
 
-        if args.sbd_v2_asym:
+        if args.audit_sbd:
+            debate.run_audit_sbd()
+        elif args.sbd_v2_asym:
             debate.run_sbd_v2_asym()
         elif args.sbd_v2:
             debate.run_sbd_v2()
