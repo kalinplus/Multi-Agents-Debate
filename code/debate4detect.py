@@ -581,6 +581,9 @@ def parse_args():
     parser.add_argument("--asym-swap", action="store_true", default=False, help="In asymmetric mode, reverse speaking order (Neg first, Aff responds)")
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
     parser.add_argument("--mod-unified", action="store_true", default=False, help="Unified moderator: returns verdict directly when sufficient (no Judge)")
+    parser.add_argument("--sample-label", type=str, default="both",
+                        choices=["human", "ai", "both"],
+                        help="Run only human samples, only ai samples, or both")
 
     return parser.parse_args()
 
