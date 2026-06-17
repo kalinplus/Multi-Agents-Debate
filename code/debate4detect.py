@@ -353,11 +353,13 @@ class DetectionDebate:
         result = extract_json(response)
         if result is None:
             print("[WARN] Initial Judge JSON parsing failed")
-            result = {"verdict": "", "confidence": 0.0, "reasoning": "parse_error"}
+            result = {"verdict": "", "confidence": 0.0, "analysis": "parse_error"}
 
         self.save_file["initial_verdict"] = result.get("verdict", "")
         self.save_file["initial_confidence"] = result.get("confidence", 0.0)
-        self.save_file["initial_reasoning"] = result.get("reasoning", "")
+        initial_analysis = result.get("analysis", result.get("reasoning", ""))
+        self.save_file["initial_reasoning"] = initial_analysis
+        result["analysis"] = initial_analysis
         return result
 
     def _audit_challenge(self, initial_result):
@@ -367,7 +369,7 @@ class DetectionDebate:
         prompt = self.save_file["challenger_prompt"] \
             .replace("##initial_verdict##", initial_result.get("verdict", "")) \
             .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
-            .replace("##initial_reasoning##", initial_result.get("reasoning", ""))
+            .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", "")))
         self.challenger.add_event(prompt)
         response = self.challenger.ask()
         self.challenger.add_memory(response)
@@ -388,7 +390,7 @@ class DetectionDebate:
         prompt = self.save_file["defender_prompt"] \
             .replace("##initial_verdict##", initial_result.get("verdict", "")) \
             .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
-            .replace("##initial_reasoning##", initial_result.get("reasoning", "")) \
+            .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", ""))) \
             .replace("##challenge##", challenge_result.get("challenge", "")) \
             .replace("##challenge_target_verdict##", challenge_result.get("target_verdict", "")) \
             .replace("##challenge_confidence##", str(challenge_result.get("confidence", 0.0)))
@@ -412,7 +414,7 @@ class DetectionDebate:
         prompt = self.save_file["auditor_prompt"] \
             .replace("##initial_verdict##", initial_result.get("verdict", "")) \
             .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
-            .replace("##initial_reasoning##", initial_result.get("reasoning", "")) \
+            .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", ""))) \
             .replace("##challenge##", challenge_result.get("challenge", "")) \
             .replace("##challenge_target_verdict##", challenge_result.get("target_verdict", "")) \
             .replace("##challenge_confidence##", str(challenge_result.get("confidence", 0.0))) \
