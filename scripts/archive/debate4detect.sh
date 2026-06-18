@@ -6,20 +6,23 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 
 set -a; . "$MAD_PATH/.env"; set +a
 
-# MAX_SAMPLES: -1 for all, or a positive number
-MAX_SAMPLES=25
+# SWAP_STANCE=1 (swap aff/neg stances -> aff=human, neg=ai) (default: 0, aff=ai, neg=human)
+# export SWAP_STANCE=0
 
-# MODEL: gpt-5.1 / deepseek-v4-flash / deepseek-v4-pro
-MODEL=openai/gpt-5.1-instant
+# MAX_SAMPLES: -1 for all, or a positive number
+MAX_SAMPLES=5
+
+# MODEL: gpt-5 / deepseek-v4-flash / deepseek-v4-pro
+MODEL=gpt-5.1
 
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
 REASONING_EFFORT=
 
-# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet")
+# DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench" "test_cred")
 DATASETS=("test_m4")
 
 for dataset in "${DATASETS[@]}"; do
-    echo "===== Running $dataset (SBD-v2 mode) ====="
+    echo "===== Running $dataset ====="
     conda run --no-capture-output -n d2d python3 $MAD_PATH/code/debate4detect.py \
         -d "$dataset" \
         -o $MAD_PATH/output/$(date +%m%d) \
@@ -27,7 +30,6 @@ for dataset in "${DATASETS[@]}"; do
         -m "$MODEL" \
         -k "$OPENAI_API_KEY" \
         -b "$OPENAI_BASE_URL" \
-        --sbd-v2 \
         ${REASONING_EFFORT:+--reasoning-effort "$REASONING_EFFORT"} \
         || echo "[ERROR] $dataset failed, continuing..."
     echo "===== Finished $dataset ====="

@@ -4,110 +4,171 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-MAD (Multi-Agent Debate) is a research framework that uses multi-agent adversarial debate with LLMs to detect AI-generated text. Three agents — Affirmative side (argues AI-generated), Negative side (argues human-written), and Moderator — debate over multiple rounds. The Moderator can terminate early if a clear winner emerges; otherwise a Judge agent makes the final call.
+MAD (Multi-Agent Debate) is a research framework that uses multi-agent LLM interaction to detect AI-generated text. The current active branch (`feat/0616/audit`) has evolved through several architectures:
 
-## Running
+1. **Classic MAD** — 3-agent round-robin debate (Affirmative → Negative → Moderator) with early termination.
+2. **SBD / SBD-v2 / SBD-v2-asym** — Symmetric/asymmetric debate variants designed to reduce second-mover bias and control cost.
+3. **Audit-SBD** — Current best method. Reframes the task as an adversarial audit of an initial LLM judgment rather than a debate between opposing sides. It outperforms prior methods on M4 and RAID (see `docs/_main-experiment-results.md`).
+
+The codebase is a research prototype: no test suite, no linter, and outputs are experimental logs rather than a production API.
+
+## Environment
 
 ```bash
-# Install dependencies
 pip install -r requirements.txt
-
-# AI text detection debate (set MAD_PATH and configure .env first)
-sh debate4detect.sh
-
-# Or directly:
-conda run -n d2d python code/debate4detect.py -d test_m4 -o output/ -n -1 -m gpt-5.1 -k $OPENAI_API_KEY
-
-# Baselines (edit METHOD= at top of script to switch)
-sh scripts/run_baseline.sh
-
-# Legacy translation debate
-sh debate4tran.sh
-
-# Interactive mode (general Q&A debate)
-python interactive.py
 ```
 
-Environment variables are loaded from `.env` via `python-dotenv`. Key variables: `OPENAI_API_KEY`, `OPENAI_BASE_URL`.
+Copy `.env_template` to `.env` and set:
 
-No test suite or linter exists. This is a research prototype.
+- `OPENAI_API_KEY`
+- `OPENAI_BASE_URL` (default `https://api.openai.com/v1`)
+- `MAD_DEBUG=true` (optional)
+
+The project uses the **legacy** `openai` Python SDK (`openai.ChatCompletion.create`), `tiktoken==0.4.0`, `backoff`, `tqdm`, `langcodes`, and `python-dotenv`.
+
+## Common Commands
+
+### Current main methods
+
+```bash
+# Audit-SBD (current best, recommended for new experiments)
+sh scripts/debate4detect_audit_sbd.sh
+
+# LLM-judge / Self-Refine baselines
+sh scripts/run_baseline.sh
+
+# Fast-DetectGPT (local HF models, no API calls)
+sh scripts/run_fast.sh
+```
+
+### Direct Python (for one-off experiments)
+
+```bash
+# Audit-SBD smoke test on M4 subset
+conda run -n d2d python code/debate4detect.py \
+    -d test_m4 -o output/ -n 10 \
+    -m openai/gpt-5.1-instant \
+    --audit-sbd --sample-label both
+
+# SBD-v2-asym (legacy but still useful for comparison)
+conda run -n d2d python code/debate4detect.py \
+    -d test_raid -o output/ -n 50 \
+    -m openai/gpt-5.1-instant \
+    --sbd-v2-asym --mod-unified --sample-label both
+```
+
+### Key CLI flags
+
+| Flag | Meaning |
+|------|---------|
+| `-d` / `--data-source` | Dataset key, e.g. `test_m4`, `test_raid`, `test_cred` |
+| `-o` / `--output-root` | Output root directory |
+| `-n` / `--max-samples` | Per-class sample limit; `-1` for all |
+| `-m` / `--model-name` | Model, e.g. `openai/gpt-5.1-instant`, `openai/gpt-5.1-thinking` |
+| `-k` / `--api-key`, `-b` / `--base-url` | OpenAI credentials (fallback to env) |
+| `--sbd`, `--sbd-v2`, `--sbd-v2-asym`, `--audit-sbd` | Mutually exclusive mode switches |
+| `--max-round` | Max rounds for classic MAD only |
+| `--reasoning-effort` | `none` / `minimal` / `low` / `medium` / `high` |
+| `--asym-swap` | In asymmetric mode, let Negative speak first |
+| `--mod-unified` | Moderator verdict is final when it deems evidence sufficient |
+| `--sample-label` | `both` (default), `human`, or `ai` |
+| `--attack-type` | For `test_raid_attacks` / `text_attack` datasets |
+
+### Where the scripts are
+
+- `scripts/debate4detect_audit_sbd.sh` — Audit-SBD entry point.
+- `scripts/run_baseline.sh` — LLM-judge and Self-Refine baselines.
+- `scripts/run_fast.sh` — Fast-DetectGPT local baseline.
+- `scripts/archive/*.sh` — Older methods (classic MAD, SBD, SBD-v2, SBD-v2-asym). The root-level `debate4detect.sh` / `debate4tran.sh` are legacy; prefer `scripts/`.
 
 ## Architecture
 
+### Main pipeline
+
+`code/debate4detect.py` contains `DetectionDebate` and `DebatePlayer`.
+
+- `DebatePlayer` is a thin wrapper around `Agent` (`code/utils/agent.py`) that adds the API key.
+- `DetectionDebate` orchestrates one of several debate modes selected by CLI flags.
+- Prompts are loaded from JSON configs in `code/utils/` and use `##variable##` placeholders substituted at runtime.
+- `Agent` maintains an OpenAI chat message list (`memory_lst`) and calls `openai.ChatCompletion.create` with exponential backoff.
+
+### Modes
+
+| Mode | Config | Core flow |
+|------|--------|-----------|
+| Classic | `config4detect.json` | Round 1 Aff → Neg → Mod; additional rebuttal rounds; Judge fallback if no verdict. |
+| SBD | `config4detect_sbd.json` | Symmetric opening + rebuttal + Judge final. |
+| SBD-v2 | `config4detect_sbd_v2.json` | Opening → Moderator sufficiency check → (optional) Rebuttal → Free → Judge. `--mod-unified` makes the Moderator verdict final when sufficient. |
+| SBD-v2-asym | `config4detect_sbd_v2_asym.json` | Same as SBD-v2, but the second speaker in Rebuttal/Free sees the first speaker's current response. `--asym-swap` reverses the order. |
+| Audit-SBD | `config4detect_audit_sbd.json` | Fixed 4-step pipeline with no early stop: Initial Judge → Challenger → Defender → Auditor. |
+
+### Audit-SBD flow
+
+1. **Initial Judge** gives a verdict, confidence, and analysis.
+2. **Challenger** argues against the initial verdict.
+3. **Defender** responds, may qualify or revise the verdict.
+4. **Auditor** decides whether to accept the initial judgment and returns the final verdict.
+
+This design was adopted because SBD-v2-asym structurally amplified artifacts (e.g. RAID homoglyphs/encoding noise) into false AI evidence, and early termination locked in errors. Audit-SBD removes forced stance-taking and early stop. See `docs/2026-06-17_from-sbd-v2-asym-to-audit-sbd.md`.
+
+### Config files
+
+`code/utils/config4*.json` hold prompt templates. Each mode has its own config:
+
+- `config4detect.json` — classic MAD.
+- `config4detect_sbd.json` — SBD.
+- `config4detect_sbd_v2.json` — SBD-v2.
+- `config4detect_sbd_v2_asym.json` — SBD-v2-asym (adds `stage_prompt_asym` with `##opponent_current_response##`).
+- `config4detect_audit_sbd.json` — Audit-SBD (initial/challenger/defender/auditor prompts).
+- `config4detect_swapped.json` — swapped-stance classic MAD.
+- `config4tran.json` — legacy translation debate.
+
+### Data loading
+
+`code/dataloader.py` uses a strategy pattern: each dataset key maps to a `DataSourceStrategy` subclass. Data root is `DATA_ROOT = "/data1/wujunxi/kailin/data"`.
+
+Common keys:
+
+- `test_m4`, `test_raid`, `test_detectrl`, `test_detectrl_multillm`, `test_realdet`, `test_evobench`, `test_cred`, `test_raid_attacks`
+- Full-size keys: `m4`, `raid`, `detectrl_multidomain`, `detectrl_multillm`, `realdet`, `text_attack`, `main`, `base`
+
+`test_raid_attacks` and `text_attack` require `--attack-type` (e.g. `homoglyph`, `paraphrase`, `perplexity_misspelling`, `synonym`, `upper_lower`, `zero_width_space`).
+
+### Baselines
+
+`code/baselines/`:
+
+- `llm_detector/detector.py` — single LLM call (LLM-judge).
+- `self_refine/detector.py` — iterative proposer-critic refinement.
+- `fast/detector.py` — Fast-DetectGPT sampling discrepancy with local HuggingFace models (default threshold `1.312`).
+- `base.py` — `BaseDetector` abstract class.
+
+### Outputs
+
 ```
-code/debate4detect.py       → DetectionDebate + DebatePlayer (main detection pipeline)
-code/dataloader.py          → DataLoader with strategy pattern: supports M4, RAID, DetectRL, RealDet, Text Attack, Base datasets
-code/utils/agent.py         → Agent base class: memory management, OpenAI API calls with backoff retry
-code/utils/openai_utils.py  → Token counting (tiktoken), context window sizes, custom exceptions
-code/utils/extract_json.py  → Extract JSON from LLM response (handles markdown blocks, balanced braces)
-code/utils/config4detect.json → Prompt templates for detection debate (##source_text##, ##aff_ans##, ##neg_ans##, etc.)
-code/utils/config4tran.json → Prompt templates for translation debate (legacy)
-code/baselines/             → Baseline detection methods (all inherit BaseDetector)
-  baselines/llm_detector/   → Single LLM call detection (supports none/none_few-shot prompts)
-  baselines/self_refine/    → Iterative proposer-critic refinement (Self-Refine, Madaan et al. 2023)
-  baselines/fast/           → Fast-DetectGPT sampling discrepancy (local HF models, sklearn metrics)
-code/debate4tran.py         → DebatePlayer + Debate class for translation tasks (legacy)
-interactive.py              → Standalone interactive CLI for general debate topics
-scripts/debate4detect.sh    → Shell entry point for detection debate
-scripts/run_baseline.sh     → Shell entry point for baselines (set METHOD= at top)
-```
-
-### Detection Debate Flow
-
-1. **Data loading**: `DataLoader` loads human/AI text pairs from configured dataset (JSON files with `human_text` / `machine_text` lists)
-2. **Base analysis**: Single agent analyzes the text, returns `{"verdict": "AI_GENERATED"|"HUMAN_WRITTEN", "confidence": 0.0-1.0, "Reason": "..."}`
-3. **Round 1**: Affirmative argues AI-generated → Negative argues human-written → Moderator evaluates (returns JSON with `verdict`)
-4. **Subsequent rounds** (up to `max_round`): Affirmative/Negative exchange rebuttals via `debate_prompt`, Moderator re-evaluates
-5. **Early termination**: If Moderator's `verdict` is non-empty, debate ends
-6. **Judge fallback**: If all rounds exhausted without verdict, Judge summarizes arguments then gives final verdict
-7. **Metrics**: After all samples, computes accuracy, precision, recall, F1 (positive class = ai)
-
-For more detailed information, see `docs/detection-pipeline.md`
-
-### Output Structure
-
-```
-output/<model>_<dataset>_round<N>/<timestamp>/
-├── run_config.json          # Prompt templates used for this run
+output/<method>/<model>_<dataset>_<mode>_round<N>[_<sample-label>]/<timestamp>/
+├── run_config.json      # Prompts and settings for the run
 ├── samples/
-│   ├── human0.json          # Per-sample debate history
-│   ├── ai0.json
-│   └── ...
-└── summary_report.txt       # Overall metrics and verdict distribution
+│   ├── human0.json      # Per-sample history
+│   └── ai0.json
+└── summary_report.txt   # Aggregate metrics
 ```
 
-### Per-Sample JSON Fields
+Per-sample JSON fields include `source_text`, `true_label`, `verdict`, `confidence`, `Reason`, `Supported Side`, `success`, and `players`.
 
-- `source_text`: the text under evaluation
-- `true_label`: `"human"` or `"ai"` (ground truth)
-- `base_verdict`: baseline agent's verdict
-- `verdict`: final verdict (`"AI_GENERATED"`, `"HUMAN_WRITTEN"`, or `""`)
-- `confidence`, `Reason`, `Supported Side`
-- `success`: whether debate reached a verdict
-- `players`: dict mapping player name → memory (chat message list)
+## Key Documents
 
-### Supported Datasets (`-d` flag)
+- `docs/_main-experiment-results.md` — Master results; Audit-SBD currently leads on M4 and RAID.
+- `docs/2026-06-16_audit-sbd-implementation-plan.md` — Audit-SBD design spec.
+- `docs/2026-06-17_from-sbd-v2-asym-to-audit-sbd.md` — Why SBD-v2-asym failed on RAID and why Audit-SBD was introduced.
+- `docs/2026-06-13_sbd-v2-implementation.md` — SBD-v2 simplification (removed Closing stage and mid-debate moderator checks).
+- `docs/AGENT-X.md` — Reference manual for the AGENT-X paper; not implemented in this repo.
+- `README.md` — Legacy project overview focused on translation/QA debate; detection is the current focus.
 
-| Key | Dataset | Description |
-|-----|---------|-------------|
-| `m4` | M4 | Multi-generator benchmark |
-| `raid` | RAID | RAID benchmark |
-| `detectrl_multidomain` / `detectrl_multillm` | DetectRL | DetectRL variants |
-| `realdet` | RealDet | RealDet benchmark |
-| `text_attack` | Text Attack | Adversarial attack texts (models: Claude/Gemini/GPT4; attacks: delete/dipper/insert/replace) |
-| `main` | Collected data | xsum/wp/arxiv × gpt4o/claude3.7/gemini2.0 |
-| `base` | Base (fast-detect-gpt) | xsum/writing/pubmed/squad × davinci/gpt-4/gpt-j-6B/gpt2-xl |
-| `test_raid` / `test_m4` / `test_detectrl` | Test subsets | Small subsets (50 samples) for quick testing |
+## Notes
 
-### Key Design Details
-
-- Each `Agent` maintains `memory_lst` as OpenAI chat message list (system/user/assistant roles)
-- Prompt templates use `##variable##` placeholders, substituted at runtime
-- Moderator/Judge return `eval()`-parsed JSON — expects verdict + confidence + reason
-- `DataLoader` uses strategy pattern: each dataset has its own `DataSourceStrategy` subclass
-- Data path root configured in `dataloader.py` as `DATA_ROOT = "/data1/wujunxi/kailin/data"`
-- `-b` / `--base-url` flag supports custom OpenAI-compatible API endpoints
-
-## Dependencies
-
-Uses the **legacy** `openai` Python SDK (pre-1.0, `openai.ChatCompletion.create`). Token counting via `tiktoken==0.4.0`. Key packages: `openai`, `tiktoken`, `tqdm`, `langcodes`, `backoff`, `python-dotenv`.
+- No test suite or linter exists. Smoke-test changes with a **single sample** (`-n 1`) and inspect `summary_report.txt` / per-sample JSON.
+- **Smoke-test budget: N ≤ 1 only.** When validating a change yourself, never run with `-n` greater than 1. If a larger N seems necessary, do not run it — report to the user and propose it as a suggestion instead, and let the user decide. (This bounds API cost; the user runs the real experiments themselves.)
+- All shell scripts source `.env` for credentials and prefer `conda run -n d2d`.
+- Scripts follow the repo convention: config variables (METHOD, MODEL, DATASETS, etc.) are hard-coded at the top, datasets are iterated with a bash array, and command-line arguments are not accepted.
+- Prompt JSON parsing uses `eval()` on the LLM response; malformed JSON is treated as an abnormal verdict.

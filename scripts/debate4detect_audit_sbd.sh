@@ -18,8 +18,11 @@ REASONING_EFFORT=
 # SAMPLE_LABEL: both / human / ai
 SAMPLE_LABEL=both
 
-# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet")
-DATASETS=("test_m4" "test_raid")
+# AUDIT_NO_DEFENDER: "" (default, with Defender) / "--audit-no-defender" (ablation: skip Defender stage)
+AUDIT_NO_DEFENDER="--audit-no-defender"
+
+# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_cred")
+DATASETS=("test_m4")
 
 for dataset in "${DATASETS[@]}"; do
     echo "===== Running $dataset (Audit-SBD) ====="
@@ -31,6 +34,7 @@ for dataset in "${DATASETS[@]}"; do
         -k "$OPENAI_API_KEY" \
         -b "$OPENAI_BASE_URL" \
         --audit-sbd \
+        $AUDIT_NO_DEFENDER \
         --sample-label "$SAMPLE_LABEL" \
         ${REASONING_EFFORT:+--reasoning-effort "$REASONING_EFFORT"} \
         || echo "[ERROR] $dataset failed, continuing..."

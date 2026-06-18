@@ -15,7 +15,7 @@ MAX_SAMPLES=-1
 SCORING_MODEL=falcon-7b-instruct
 SAMPLING_MODEL=falcon-7b
 
-# DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench")
+# DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench" "test_cred")
 DATASETS=("test_m4" "test_raid" "test_detectrl" "test_detectrl_multillm" "test_realdet" "test_evobench" "test_cred")
 
 # RAID attacks: one type per entry

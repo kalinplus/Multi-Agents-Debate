@@ -99,3 +99,4 @@ RAID thinking 的 100-sample 合并结果为 Acc 83.00 / Precision 94.59 / Recal
 3. Report RAID-full / RAID-clean / RAID-homoglyph splits instead of only aggregate RAID.
 4. Fix or separately report abnormal verdicts (`UNKNOWN`, `UNDETERMINED`, `REFUSED`, empty) so Acc is not inflated by treating abstentions as human predictions.
 5. Add `gpt-5.1-thinking` Audit-SBD runs on M4 and RAID to检验 stronger Initial Judge 对审计收益的影响。
+6. Strengthen `auditor_prompt` to explicitly weigh the Defender (current decision sentence is Challenger-centric; `qualified` / `revised_verdict` carry no decision weight, so the ablation likely under-estimates the Defender). Re-run main Audit-SBD results + the no-Defender ablation after re-tuning.

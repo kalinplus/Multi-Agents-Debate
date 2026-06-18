@@ -62,7 +62,8 @@ class DetectionDebate:
             sbd_v2_asym_mode: bool = False,
             audit_sbd_mode: bool = False,
             asym_swap_order: bool = False,
-            mod_unified: bool = False
+            mod_unified: bool = False,
+            audit_no_defender: bool = False
         ) -> None:
         self.model_name = model_name
         self.temperature = temperature
@@ -78,6 +79,7 @@ class DetectionDebate:
         self.audit_sbd_mode = audit_sbd_mode
         self.asym_swap_order = asym_swap_order
         self.mod_unified = mod_unified
+        self.audit_no_defender = audit_no_defender
 
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
@@ -194,6 +196,8 @@ class DetectionDebate:
 
     def init_agents_audit_sbd(self):
         """Create audit-SBD agents without starting the pipeline."""
+        names = ["Initial Judge", "Challenger", "Auditor"] if self.audit_no_defender \
+            else ["Initial Judge", "Challenger", "Defender", "Auditor"]
         self.players = [
             DebatePlayer(
                 model_name=self.model_name,
@@ -204,16 +208,20 @@ class DetectionDebate:
                 base_url=self.base_url,
                 reasoning_effort=self.reasoning_effort,
             )
-            for name in ["Initial Judge", "Challenger", "Defender", "Auditor"]
+            for name in names
         ]
         self.initial_judge = self.players[0]
         self.challenger = self.players[1]
-        self.defender = self.players[2]
-        self.auditor = self.players[3]
+        if self.audit_no_defender:
+            self.auditor = self.players[2]
+        else:
+            self.defender = self.players[2]
+            self.auditor = self.players[3]
 
         self.initial_judge.set_meta_prompt(self.save_file["initial_meta_prompt"])
         self.challenger.set_meta_prompt(self.save_file["challenger_meta_prompt"])
-        self.defender.set_meta_prompt(self.save_file["defender_meta_prompt"])
+        if not self.audit_no_defender:
+            self.defender.set_meta_prompt(self.save_file["defender_meta_prompt"])
         self.auditor.set_meta_prompt(self.save_file["auditor_meta_prompt"])
 
     def init_agents_sbd(self):
@@ -411,16 +419,18 @@ class DetectionDebate:
         """Run the final auditor decision."""
         print(f"===== Audit-SBD Auditor Final Verdict =====\n")
 
-        prompt = self.save_file["auditor_prompt"] \
+        template_key = "auditor_prompt_no_defender" if self.audit_no_defender else "auditor_prompt"
+        d = defense_result or {}
+        prompt = self.save_file[template_key] \
             .replace("##initial_verdict##", initial_result.get("verdict", "")) \
             .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
             .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", ""))) \
             .replace("##challenge##", challenge_result.get("challenge", "")) \
             .replace("##challenge_target_verdict##", challenge_result.get("target_verdict", "")) \
             .replace("##challenge_confidence##", str(challenge_result.get("confidence", 0.0))) \
-            .replace("##defense##", defense_result.get("defense", "")) \
-            .replace("##defender_qualified##", str(defense_result.get("qualified", False))) \
-            .replace("##defender_revised_verdict##", defense_result.get("revised_verdict", ""))
+            .replace("##defense##", d.get("defense", "")) \
+            .replace("##defender_qualified##", str(d.get("qualified", False))) \
+            .replace("##defender_revised_verdict##", d.get("revised_verdict", ""))
         self.auditor.add_event(prompt)
         response = self.auditor.ask()
         self.auditor.add_memory(response)
@@ -448,7 +458,7 @@ class DetectionDebate:
         """Run one audit-SBD challenge/defense/audit cycle."""
         initial_result = self._audit_initial_judge()
         challenge_result = self._audit_challenge(initial_result)
-        defense_result = self._audit_defend(initial_result, challenge_result)
+        defense_result = None if self.audit_no_defender else self._audit_defend(initial_result, challenge_result)
         self._audit_final(initial_result, challenge_result, defense_result)
         self.save_file["stages_completed"] = "audit_round1"
         self._save_players()
@@ -735,6 +745,7 @@ def parse_args():
     parser.add_argument("--asym-swap", action="store_true", default=False, help="In asymmetric mode, reverse speaking order (Neg first, Aff responds)")
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
     parser.add_argument("--mod-unified", action="store_true", default=False, help="Unified moderator: returns verdict directly when sufficient (no Judge)")
+    parser.add_argument("--audit-no-defender", action="store_true", default=False, help="Audit-SBD ablation: skip Defender stage (Initial Judge -> Challenger -> Auditor)")
     parser.add_argument("--sample-label", type=str, default="both",
                         choices=["human", "ai", "both"],
                         help="Run only human samples, only ai samples, or both")
@@ -784,7 +795,7 @@ if __name__ == "__main__":
     # build output path: <output_root>/<method>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
     if args.audit_sbd:
         method_name = "audit_sbd"
-        mode_suffix = "_audit_sbd"
+        mode_suffix = "_audit_sbd_no_defender" if args.audit_no_defender else "_audit_sbd"
         round_value = 1
     elif args.sbd_v2_asym:
         method_name = "sbd_v2_asym"
@@ -839,7 +850,7 @@ if __name__ == "__main__":
         # a) fill in the template, 
         # b) run baseline analysis for a verdict, 
         # c) create 3 agents and do round-1 debate
-        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified)
+        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender)
 
         if args.audit_sbd:
             debate.run_audit_sbd()

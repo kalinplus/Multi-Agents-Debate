@@ -18,7 +18,7 @@ REASONING_EFFORT=
 # MAX_ROUND: number of rebuttal phases (2 = Phase 2 + optional Phase 3)
 # MAX_ROUND=1
 
-# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_evobench")
+# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_evobench" "test_cred")
 DATASETS=("test_m4")
 
 # # RAID attacks: one type per entry, 10 samples each

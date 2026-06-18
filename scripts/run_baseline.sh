@@ -7,7 +7,7 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 set -a; . "$MAD_PATH/.env"; set +a
 
 # MODEL: openai/gpt-5.1-instant (zero-shot) / openai/gpt-5.1-thinking (CoT, internal chain-of-thought)
-MODEL=openai/gpt-5.1-thinking
+MODEL=openai/gpt-5.1-instant
 
 # MAX_SAMPLES: -1 for all, or a positive number
 MAX_SAMPLES=-1
@@ -17,8 +17,8 @@ REASONING_EFFORT=
 
 # METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) 
 METHODS=("llm_detector")
-# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_evobench")
-DATASETS=("test_m4" "test_raid" "test_detectrl_multillm")
+# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
+DATASETS=("test_cred")
 
 # # RAID attacks: one type per entry, 10 samples each
 # RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space")

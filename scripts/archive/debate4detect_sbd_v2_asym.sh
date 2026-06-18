@@ -24,7 +24,7 @@ MOD_UNIFIED="--mod-unified"
 # SAMPLE_LABEL: both / human / ai
 SAMPLE_LABEL=ai
 
-# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet")
+# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_cred")
 DATASETS=("test_raid")
 
 for dataset in "${DATASETS[@]}"; do
