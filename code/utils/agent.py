@@ -32,7 +32,7 @@ class Agent:
         self.reasoning_effort = reasoning_effort
         self.last_thinking = None
 
-    @backoff.on_exception(backoff.expo, (RateLimitError, APIError, ServiceUnavailableError, APIConnectionError), max_tries=20, on_backoff=lambda details: print(f"[DEBUG] {details.get('exception', '')}") if DEBUG else None)
+    @backoff.on_exception(backoff.expo, (RateLimitError, APIError, ServiceUnavailableError, APIConnectionError), max_tries=3, on_backoff=lambda details: print(f"[DEBUG] {details.get('exception', '')}") if DEBUG else None)
     def query(self, messages: "list[dict]", max_tokens: int, api_key: str, temperature: float, base_url: str=None) -> str:
         """make a query
 

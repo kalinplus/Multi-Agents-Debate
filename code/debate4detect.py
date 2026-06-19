@@ -846,22 +846,38 @@ if __name__ == "__main__":
         sample_config['true_label'] = label
         sample_config['base_verdict'] = ""
 
-        # init debate: 
-        # a) fill in the template, 
-        # b) run baseline analysis for a verdict, 
+        # init debate:
+        # a) fill in the template,
+        # b) run baseline analysis for a verdict,
         # c) create 3 agents and do round-1 debate
-        debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender)
+        # NOTE: wrap per-sample init+run so one failure (e.g. transient API error)
+        # does not abort the whole dataset; the failed sample is recorded and skipped.
+        try:
+            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender)
 
-        if args.audit_sbd:
-            debate.run_audit_sbd()
-        elif args.sbd_v2_asym:
-            debate.run_sbd_v2_asym()
-        elif args.sbd_v2:
-            debate.run_sbd_v2()
-        elif args.sbd:
-            debate.run_sbd()
-        else:
-            debate.run()
+            if args.audit_sbd:
+                debate.run_audit_sbd()
+            elif args.sbd_v2_asym:
+                debate.run_sbd_v2_asym()
+            elif args.sbd_v2:
+                debate.run_sbd_v2()
+            elif args.sbd:
+                debate.run_sbd()
+            else:
+                debate.run()
+        except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
+            print(f"[ERROR] sample id={id} (label={label}) failed, skipping:\n{tb}")
+            err_idx = label_counters[label]
+            err_path = os.path.join(samples_dir, f"{label}{err_idx}.json")
+            with open(err_path, 'w') as ef:
+                json.dump({'source_text': text, 'true_label': label, 'verdict': '', 'success': False, 'error': str(e), 'traceback': tb}, ef, ensure_ascii=False, indent=4)
+            label_counters[label] += 1
+            verdict_counts[''] = verdict_counts.get('', 0) + 1
+            all_preds.append('')
+            total += 1
+            continue
 
         # save debate result to json file
         idx = label_counters[label]

@@ -16,13 +16,13 @@ MODEL=openai/gpt-5.1-instant
 REASONING_EFFORT=
 
 # SAMPLE_LABEL: both / human / ai
-SAMPLE_LABEL=both
+SAMPLE_LABEL=ai
 
 # AUDIT_NO_DEFENDER: "" (default, with Defender) / "--audit-no-defender" (ablation: skip Defender stage)
 AUDIT_NO_DEFENDER="--audit-no-defender"
 
-# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_detectrl" "test_realdet" "test_cred")
-DATASETS=("test_m4")
+# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
+DATASETS=("test_raid")
 
 for dataset in "${DATASETS[@]}"; do
     echo "===== Running $dataset (Audit-SBD) ====="
