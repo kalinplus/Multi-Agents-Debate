@@ -39,6 +39,9 @@ sh scripts/run_baseline.sh
 
 # Fast-DetectGPT (local HF models, no API calls)
 sh scripts/run_fast.sh
+
+# All external baselines (LAPD / ImBD / ReMoDetect) -> unified raw_scores.json -> collect_metrics
+sh scripts/run_traditions.sh
 ```
 
 ### Direct Python (for one-off experiments)
@@ -78,6 +81,7 @@ conda run -n d2d python code/debate4detect.py \
 
 - `scripts/debate4detect_audit_sbd.sh` — Audit-SBD entry point.
 - `scripts/run_baseline.sh` — LLM-judge and Self-Refine baselines.
+- `scripts/run_traditions.sh` — External baselines (LAPD / ImBD / ReMoDetect): unified `raw_scores.json` dump + metric collection.
 - `scripts/run_fast.sh` — Fast-DetectGPT local baseline.
 - `scripts/archive/*.sh` — Older methods (classic MAD, SBD, SBD-v2, SBD-v2-asym). The root-level `debate4detect.sh` / `debate4tran.sh` are legacy; prefer `scripts/`.
 
@@ -143,6 +147,22 @@ Common keys:
 - `fast/detector.py` — Fast-DetectGPT sampling discrepancy with local HuggingFace models (default threshold `1.312`).
 - `base.py` — `BaseDetector` abstract class.
 
+#### External baselines + unified evaluation
+
+External baselines (LAPD: Fast-DetectGPT / Binoculars / LASTDE / DNA-DetectLLM / Roberta; ImBD; ReMoDetect) live in sibling repos (`/data1/wujunxi/kailin/{LAPD,ImBD,ReMoDetect}`), each carrying a `feat/baseline-*-mad-adapter` patch. They are **not ported into this repo** — each adapter only dumps a unified `raw_scores.json`; final metrics are computed centrally here.
+
+- `scripts/run_traditions.sh` — one entry point: runs LAPD / ImBD / ReMoDetect over the MAD test subsets, dumps `raw_scores.json`, then calls the collector. Toggle each block via `RUN_LAPD` / `RUN_IMBD` / `RUN_REMOD` / `RUN_COLLECT`; pick free GPUs via `CUDA_VISIBLE_DEVICES`.
+- `code/baselines/eval/collect_metrics.py` — scans `output_baselines/*/*/raw_scores.json`, computes AUROC / PR-AUC, Acc/P/R/F1 @ per-dataset optimal threshold (oracle upper bound), F1 @ fixed threshold (from `thresholds.json`; `pending` if null), and abstentions; writes `output_baselines/comparison_table.{md,csv}`. Runs standalone: `python code/baselines/eval/collect_metrics.py`.
+- Unified score convention: positive class = AI, **higher score = more AI**. Adapters normalize/flip native scores to this (e.g. DNA-DetectLLM negated, Roberta → P(AI)); abstention = `score: null, verdict: "ABSTAIN"`.
+- The `collect-baseline-results` skill wraps the collector and optionally appends the table to `docs/_main-experiment-results.md`.
+
+```
+output_baselines/
+├── thresholds.json                     # per-method fixed threshold; null = pending
+├── comparison_table.md / .csv          # produced by collect_metrics.py
+└── <method>/<dataset>/raw_scores.json  # unified schema (higher = AI)
+```
+
 ### Outputs
 
 ```
@@ -159,6 +179,7 @@ Per-sample JSON fields include `source_text`, `true_label`, `verdict`, `confiden
 ## Key Documents
 
 - `docs/_main-experiment-results.md` — Master results; Audit-SBD currently leads on M4 and RAID.
+- `docs/2026-06-20_baseline-integration-spec.md` — External baseline integration: unified `raw_scores.json` schema, score-flip table, per-repo run entries.
 - `docs/2026-06-16_audit-sbd-implementation-plan.md` — Audit-SBD design spec.
 - `docs/2026-06-17_from-sbd-v2-asym-to-audit-sbd.md` — Why SBD-v2-asym failed on RAID and why Audit-SBD was introduced.
 - `docs/2026-06-13_sbd-v2-implementation.md` — SBD-v2 simplification (removed Closing stage and mid-debate moderator checks).

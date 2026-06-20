@@ -96,7 +96,7 @@
 | binoculars | ppl/x_ppl | 越小越像 AI | LAPD handle 已翻转，无需再处理 |
 | lastde | 采样差异 z-score | 越大越像 AI | 无需翻转 |
 | dna_detectllm | ppl/(2·x_ppl) | 越小越像 AI | **需翻转**（取负或倒数） |
-| roberta | softmax[0]=P(human) | 越大越像 human | **需翻转**（取 P(AI)=1−P(human)） |
+| roberta | softmax[0]=P(AI/Fake) | 越大越像 AI | 无需翻转（id2label {0:Fake,1:Real}） |
 | ImBD | sampling discrepancy | 越大越像 AI | 无需翻转 |
 | ReMoDetect | reward logit | 越大越像 AI | 无需翻转 |
 
