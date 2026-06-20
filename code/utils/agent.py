@@ -78,7 +78,12 @@ class Agent:
                     elif self.reasoning_effort is not None:
                         kwargs["reasoning_effort"] = self.reasoning_effort
                 elif self.reasoning_effort is not None:
-                    kwargs["reasoning"] = {"effort": self.reasoning_effort}
+                    # summary="auto" surfaces the reasoning trace in message['reasoning'];
+                    # only valid with a real effort level (effort="none" skips reasoning).
+                    reasoning = {"effort": self.reasoning_effort}
+                    if self.reasoning_effort != "none":
+                        reasoning["summary"] = "auto"
+                    kwargs["reasoning"] = reasoning
                 response = openai.ChatCompletion.create(**kwargs)
                 message = response['choices'][0]['message']
                 self.last_thinking = message.get('reasoning_content') or message.get('reasoning') or None

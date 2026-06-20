@@ -16,7 +16,7 @@ MODEL=openai/gpt-5.1-instant
 REASONING_EFFORT=
 
 # SAMPLE_LABEL: both / human / ai
-SAMPLE_LABEL=ai
+SAMPLE_LABEL=both
 
 # AUDIT_NO_DEFENDER: "" (default, with Defender) / "--audit-no-defender" (ablation: skip Defender stage)
 AUDIT_NO_DEFENDER="--audit-no-defender"

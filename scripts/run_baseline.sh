@@ -6,19 +6,23 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 
 set -a; . "$MAD_PATH/.env"; set +a
 
-# MODEL: openai/gpt-5.1-instant (zero-shot) / openai/gpt-5.1-thinking (CoT, internal chain-of-thought)
-MODEL=openai/gpt-5.1-instant
+# MODEL: all CoT variants below run on openai/gpt-5.1-instant (no model switch)
+# or openai/gpt-5.1-thinking, accept "low"/"medium"/"high" reasoning effort (CoT-A)
+MODEL=openai/gpt-5.1-thinking
 
 # MAX_SAMPLES: -1 for all, or a positive number
 MAX_SAMPLES=-1
 
-# REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
-REASONING_EFFORT=
+# CoT modes (mutually exclusive; leave both empty for plain zero-shot):
+#   CoT-A (reasoning-effort): REASONING_EFFORT=medium  -> instant only accepts "medium" (low/high rejected); trace in result['thinking']
+#   CoT-B (prompt-CoT)       : THEORY=cot              -> visible step-by-step reasoning; trace in result['raw_response']
+REASONING_EFFORT="low"
+THEORY=
 
 # METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) 
 METHODS=("llm_detector")
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
-DATASETS=("test_cred")
+DATASETS=("test_raid" "test_detectrl_multillm")
 
 # # RAID attacks: one type per entry, 10 samples each
 # RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space")
@@ -39,6 +43,7 @@ for method in "${METHODS[@]}"; do
             -k "$OPENAI_API_KEY" \
             -b "$OPENAI_BASE_URL" \
             ${REASONING_EFFORT:+--reasoning-effort "$REASONING_EFFORT"} \
+            ${THEORY:+--theory "$THEORY"} \
             || echo "[ERROR] $method $dataset failed, continuing..."
         echo "===== Finished $method on $dataset ====="
         echo

@@ -67,9 +67,24 @@ Analyze the following text and determine whether it is AI-generated or human-wri
 Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
 """
 
+# useless, because instant model often refuses to give step by step analysis/reasoning, but only gives a brief summary
+_TEMPLATE_COT = """\
+Analyze the following text and determine whether it is AI-generated or human-written.
+
+<source_text>
+{text}
+</source_text>
+
+First give your step by step analysis, then end with your final decision in a JSON block:
+```json
+{{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0}}
+```
+"""
+
 # -- Prompt registry --
 
 THEORY_PROMPTS = {
     "none": _TEMPLATE,
     "none_few-shot": _TEMPLATE_FEW_SHOT.replace("{examples}", _EXAMPLES),
+    "cot": _TEMPLATE_COT,
 }

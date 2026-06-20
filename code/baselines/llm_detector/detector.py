@@ -92,6 +92,7 @@ class LLMDetector:
             result['thinking'] = self.agent.last_thinking
         result['model'] = self.model_name
         result['temperature'] = self.temperature
+        result['reasoning_effort'] = self.reasoning_effort
         result['true_label'] = label
 
         if output_path:
@@ -149,6 +150,8 @@ class LLMDetector:
             "raw_response": result["raw_response"],
             "model": result["model"],
             "temperature": result["temperature"],
+            "reasoning_effort": result.get("reasoning_effort"),
+            "thinking": result.get("thinking"),
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
         }
 
@@ -204,6 +207,7 @@ class LLMDetector:
                 "model": self.model_name,
                 "temperature": self.temperature,
                 "theory": self.theory,
+                "reasoning_effort": self.reasoning_effort,
                 "total_samples": len(results)
             }
             _save_summary(output_dir, config, metrics, results)
@@ -323,7 +327,7 @@ def parse_args():
     parser.add_argument("--sleep", "-s", type=float, default=1.0,
                        help="Sleep time between API calls")
     parser.add_argument("--theory", type=str, default="none",
-                       choices=["none", "none_few-shot"],
+                       choices=["none", "none_few-shot", "cot"],
                        help="Detection prompt variant")
     parser.add_argument("--reasoning-effort", type=str, default=None,
                        choices=["none", "low", "medium", "high"],
