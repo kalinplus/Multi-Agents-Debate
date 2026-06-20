@@ -8,7 +8,7 @@ set -a; . "$MAD_PATH/.env"; set +a
 
 # MODEL: all CoT variants below run on openai/gpt-5.1-instant (no model switch)
 # or openai/gpt-5.1-thinking, accept "low"/"medium"/"high" reasoning effort (CoT-A)
-MODEL=openai/gpt-5.1-thinking
+MODEL=openai/gpt-5.1-instant
 
 # MAX_SAMPLES: -1 for all, or a positive number
 MAX_SAMPLES=-1
@@ -16,13 +16,13 @@ MAX_SAMPLES=-1
 # CoT modes (mutually exclusive; leave both empty for plain zero-shot):
 #   CoT-A (reasoning-effort): REASONING_EFFORT=medium  -> instant only accepts "medium" (low/high rejected); trace in result['thinking']
 #   CoT-B (prompt-CoT)       : THEORY=cot              -> visible step-by-step reasoning; trace in result['raw_response']
-REASONING_EFFORT="low"
+REASONING_EFFORT=
 THEORY=
 
 # METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) 
-METHODS=("llm_detector")
+METHODS=("self_refine")
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
-DATASETS=("test_raid" "test_detectrl_multillm")
+DATASETS=("test_raid")
 
 # # RAID attacks: one type per entry, 10 samples each
 # RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space")

@@ -29,6 +29,7 @@ MAX_COMPLETION_TOKENS = 4096
 class SelfRefineDetector(BaseDetector):
     VERDICT_AI_GENERATED = "AI_GENERATED"
     VERDICT_HUMAN_WRITTEN = "HUMAN_WRITTEN"
+    VERDICT_UNCERTAIN = "UNCERTAIN"
 
     def __init__(
         self,
@@ -50,6 +51,10 @@ class SelfRefineDetector(BaseDetector):
 
         self.proposer = Agent(model_name=model_name, name="SelfRefineProposer",
                               temperature=temperature, sleep_time=sleep_time, reasoning_effort=reasoning_effort)
+        # Same system prompt as the LLM-judge baseline.
+        self.proposer.set_meta_prompt(
+            "You are an AI text detection expert. Analyze text carefully and provide accurate assessments."
+        )
         self.critic = Agent(model_name=model_name, name="SelfRefineCritic",
                             temperature=temperature, sleep_time=sleep_time, reasoning_effort=reasoning_effort)
 
@@ -68,10 +73,11 @@ class SelfRefineDetector(BaseDetector):
             base_url=self.base_url,
         )
         parsed_initial = self._parse_proposer_response(raw_initial)
-        transcript.append({"role": "proposer", "round": 0, "reasoning": parsed_initial["reasoning"], "label": parsed_initial["label"], "raw": raw_initial})
+        transcript.append({"role": "proposer", "round": 0, "verdict": parsed_initial["verdict"], "confidence": parsed_initial["confidence"], "reasoning": parsed_initial["reasoning"], "raw": raw_initial})
 
         # Step 2: iterative refine
         current_judgment = parsed_initial
+        raw_refined = raw_initial
         for r in range(1, self.rounds + 1):
             # critic
             raw_critique = self.critic.query(
@@ -94,7 +100,7 @@ class SelfRefineDetector(BaseDetector):
                 base_url=self.base_url,
             )
             parsed_refined = self._parse_proposer_response(raw_refined)
-            transcript.append({"role": "proposer", "round": r, "reasoning": parsed_refined["reasoning"], "label": parsed_refined["label"], "raw": raw_refined})
+            transcript.append({"role": "proposer", "round": r, "verdict": parsed_refined["verdict"], "confidence": parsed_refined["confidence"], "reasoning": parsed_refined["reasoning"], "raw": raw_refined})
 
             current_judgment = parsed_refined
 
@@ -104,8 +110,9 @@ class SelfRefineDetector(BaseDetector):
             "model": self.model_name,
             "temperature": self.temperature,
             "true_label": label,
-            "verdict": current_judgment["label"],
-            "detection_score": 1.0 if current_judgment["label"] == self.VERDICT_AI_GENERATED else 0.0,
+            "verdict": current_judgment["verdict"],
+            "confidence": current_judgment["confidence"],
+            "detection_score": current_judgment["confidence"],
             "judge_reasoning": current_judgment["reasoning"],
             "transcript": transcript,
             "input_text": text,
@@ -149,11 +156,14 @@ class SelfRefineDetector(BaseDetector):
             output_path = individual_dir / f"{key}.json" if individual_dir else None
             try:
                 result = self.detect(text=text, label="human", output_path=output_path)
-                results.append(result)
-                print(f"[INFO] {key} | Verdict: {result['verdict']}")
             except Exception as e:
                 print(f"[ERROR] Failed to process {key}: {e}")
                 traceback.print_exc()
+                result = self._fallback_result(text=text, label="human", error=e)
+                if output_path:
+                    self._save_result(result, output_path)
+            results.append(result)
+            print(f"[INFO] {key} | Verdict: {result['verdict']}")
 
         for idx, text in enumerate(data["sampled"]):
             key = f"ai_{idx:04d}"
@@ -164,11 +174,14 @@ class SelfRefineDetector(BaseDetector):
             output_path = individual_dir / f"{key}.json" if individual_dir else None
             try:
                 result = self.detect(text=text, label="ai", output_path=output_path)
-                results.append(result)
-                print(f"[INFO] {key} | Verdict: {result['verdict']}")
             except Exception as e:
                 print(f"[ERROR] Failed to process {key}: {e}")
                 traceback.print_exc()
+                result = self._fallback_result(text=text, label="ai", error=e)
+                if output_path:
+                    self._save_result(result, output_path)
+            results.append(result)
+            print(f"[INFO] {key} | Verdict: {result['verdict']}")
 
         metrics = _calculate_metrics(results)
         summary = {
@@ -199,7 +212,7 @@ class SelfRefineDetector(BaseDetector):
         for entry in transcript:
             r = entry["round"]
             if entry["role"] == "proposer":
-                lines.append(f"[Round {r} - Proposer] Label: {entry['label']}, Reasoning: {entry['reasoning']}")
+                lines.append(f"[Round {r} - Proposer] Verdict: {entry['verdict']}, Confidence: {entry['confidence']:.2f}, Reasoning: {entry['reasoning']}")
             elif entry["role"] == "critic":
                 lines.append(f"[Round {r} - Critic] Critique: {entry['critique']}")
         return "\n".join(lines)
@@ -207,25 +220,60 @@ class SelfRefineDetector(BaseDetector):
     def _parse_proposer_response(self, response: str) -> Dict:
         parsed = extract_json(response)
         if parsed is None:
-            raise ValueError("Proposer response must be valid JSON")
-        if "reasoning" not in parsed or "label" not in parsed:
-            raise ValueError("Proposer response missing required fields")
-        if parsed["label"] not in {self.VERDICT_AI_GENERATED, self.VERDICT_HUMAN_WRITTEN}:
-            raise ValueError(f"Unsupported label: {parsed['label']}")
-        return {"reasoning": parsed["reasoning"], "label": parsed["label"]}
+            # Salvage common truncation: a response missing only the closing brace.
+            stripped = response.strip()
+            if stripped.startswith("{") and not stripped.endswith("}"):
+                try:
+                    parsed = json.loads(stripped + "}")
+                except json.JSONDecodeError:
+                    parsed = None
+        if parsed is None:
+            print("[WARNING] Could not extract JSON from proposer response")
+            return {"verdict": self.VERDICT_UNCERTAIN, "confidence": 0.5, "reasoning": "Failed to parse response"}
+
+        verdict = parsed.get("verdict", self.VERDICT_UNCERTAIN)
+        if verdict not in {self.VERDICT_AI_GENERATED, self.VERDICT_HUMAN_WRITTEN}:
+            print(f"[WARNING] Invalid proposer verdict '{verdict}', defaulting to UNCERTAIN")
+            verdict = self.VERDICT_UNCERTAIN
+
+        try:
+            confidence = float(parsed.get("confidence", 0.5))
+            confidence = max(0.0, min(1.0, confidence))
+        except (ValueError, TypeError):
+            confidence = 0.5
+
+        return {"verdict": verdict, "confidence": confidence, "reasoning": parsed.get("reasoning", "")}
 
     def _parse_critic_response(self, response: str) -> Dict:
         parsed = extract_json(response)
-        if parsed is None:
-            raise ValueError("Critic response must be valid JSON")
-        if "critique" not in parsed:
-            raise ValueError("Critic response missing 'critique' field")
+        if parsed is None or "critique" not in parsed:
+            print("[WARNING] Could not extract critique from critic response")
+            return {"critique": ""}
         return {"critique": parsed["critique"]}
 
     def _save_result(self, result: Dict, output_path: Path):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         with open(output_path, "w", encoding="utf-8") as handle:
             json.dump(result, handle, ensure_ascii=False, indent=2)
+
+    def _fallback_result(self, text: str, label: str, error: Exception) -> Dict:
+        # Record a counted (UNCERTAIN) result instead of dropping the sample,
+        # so abnormal verdicts do not shrink the metric denominator. Mirrors
+        # how llm_detector counts parse failures.
+        return {
+            "baseline_type": "self_refine",
+            "rounds": self.rounds,
+            "model": self.model_name,
+            "temperature": self.temperature,
+            "true_label": label,
+            "verdict": self.VERDICT_UNCERTAIN,
+            "confidence": 0.5,
+            "detection_score": 0.5,
+            "judge_reasoning": f"Processing failed: {error}",
+            "transcript": [],
+            "input_text": text,
+            "judge_raw_response": None,
+        }
 
 
 def _calculate_metrics(results: List[Dict]) -> Dict:
