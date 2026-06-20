@@ -1,0 +1,93 @@
+#!/bin/bash
+# Run all external baselines (LAPD / ImBD / ReMoDetect) over the MAD test subsets
+# from a single entry point, dump unified raw_scores.json, then collect metrics.
+# Each external repo already has its feat/baseline-*-mad-adapter patch applied.
+set -e
+set -u
+
+MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
+LAPD_PATH=/data1/wujunxi/kailin/LAPD
+IMBD_PATH=/data1/wujunxi/kailin/ImBD
+REMOD_PATH=/data1/wujunxi/kailin/ReMoDetect
+
+# Unified output root scanned by collect_metrics.py. Each adapter writes
+# $MAD_OUTPUT_BASELINES/<method>/<dataset>/raw_scores.json here.
+export MAD_OUTPUT_BASELINES="$MAD_PATH/output_baselines"
+
+# GPUs to expose. Most methods need >=2 free cards (observer+performer /
+# reference+scoring / base+LoRA). Run `nvidia-smi` first and pick FREE cards —
+# do not grab cards others are using, unless it has more than 20GB free GPU.
+GPUS="1,2,4,5,6"
+export CUDA_VISIBLE_DEVICES="$GPUS"
+
+# Test subsets (150 human + 150 ai each); trim for a quick smoke test.
+DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
+
+# LAPD methods. Canonical names (fast_detect_gpt / roberta / ...) are assigned
+# inside the LAPD dump; LAPD's --method flag uses these short names.
+# fast/binoculars/lastde/dna_detectllm/roberta_base use cached falcon-7b(instruct)
+# under /data1/wujunxi/kailin/cache (LAPD default --cache_dir ../cache).
+LAPD_METHODS=("fast" "binoculars" "lastde" "dna_detectllm" "roberta_base")
+
+# Toggles: 1 = run that block, 0 = skip.
+RUN_LAPD=1
+RUN_IMBD=1
+RUN_REMOD=1
+RUN_COLLECT=1   # run collect_metrics.py and print the comparison table at the end
+
+run_lapd() {
+    [ "$RUN_LAPD" = "1" ] || return 0
+    echo "########## LAPD baselines (env: test) ##########"
+    cd "$LAPD_PATH"
+    export PYTHONPATH="$LAPD_PATH"
+    for m in "${LAPD_METHODS[@]}"; do
+        for d in "${DATASETS[@]}"; do
+            echo "===== LAPD $m / $d ====="
+            conda run --no-capture-output -n test python -m method.baselines.run_baselines \
+                --method "$m" --data_source "$d" \
+                || echo "[ERROR] LAPD $m/$d failed, continuing..."
+        done
+    done
+    unset PYTHONPATH
+}
+
+run_imbd() {
+    [ "$RUN_IMBD" = "1" ] || return 0
+    echo "########## ImBD (env: ImBD) ##########"
+    cd "$IMBD_PATH"
+    for d in "${DATASETS[@]}"; do
+        echo "===== ImBD / $d ====="
+        conda run --no-capture-output -n ImBD python spo/evaluation.py \
+            --benchmark "$d" \
+            || echo "[ERROR] ImBD/$d failed, continuing..."
+    done
+}
+
+run_remod() {
+    [ "$RUN_REMOD" = "1" ] || return 0
+    echo "########## ReMoDetect (env: ImBD) ##########"
+    cd "$REMOD_PATH"
+    local RES_DIR="./exp/results/benchmarks"
+    mkdir -p "$RES_DIR"
+    for d in "${DATASETS[@]}"; do
+        echo "===== ReMoDetect / $d ====="
+        conda run --no-capture-output -n ImBD python scripts/supervised.py --reward \
+            --model_name trained/trained_model \
+            --benchmark "$d" \
+            --output_file "$RES_DIR/${d}" \
+            --device cuda --cache_dir ./cache --max_samples -1 \
+            || echo "[ERROR] ReMoDetect/$d failed, continuing..."
+    done
+}
+
+run_lapd
+run_imbd
+run_remod
+
+if [ "$RUN_COLLECT" = "1" ]; then
+    echo "########## Collecting unified metrics ##########"
+    cd "$MAD_PATH"
+    conda run --no-capture-output -n d2d python3 code/baselines/eval/collect_metrics.py
+fi
+
+echo "########## DONE ##########"

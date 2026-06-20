@@ -22,7 +22,7 @@ THEORY=
 # METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) 
 METHODS=("self_refine")
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
-DATASETS=("test_raid")
+DATASETS=("test_detectrl_multillm" "test_cred")
 
 # # RAID attacks: one type per entry, 10 samples each
 # RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space")

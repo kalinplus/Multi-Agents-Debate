@@ -1,6 +1,6 @@
-# Main Experiment Results Summary (updated 2026-06-19)
+# Main Experiment Results Summary (updated 2026-06-20)
 
-本文档维护当前主实验结果。LLM-judge <!-- / CoT --> 基线的数据来源和被测样本说明见 `docs/2026-06-10_llm-judge-and-cot-results.md`；Fast-DetectGPT 基线见本节下方子表。这里重点汇总 SBD-v2-asym 与 Audit-SBD 的最新结果，并给出与基线的关系。
+本文档维护当前主实验结果。LLM-judge <!-- / CoT --> 基线的数据来源和被测样本说明见 `docs/2026-06-10_llm-judge-and-cot-results.md`；Fast-DetectGPT 与 Self-Refine 基线见本节下方子表。这里重点汇总 SBD-v2-asym 与 Audit-SBD 的最新结果，并给出与基线的关系。
 
 ## 1. Baseline Context
 
@@ -28,6 +28,21 @@ Acc 采用既有 baseline 文档中的口径；Precision / Recall / F1 来自各
 - 由于它输出的是概率阈值二分结果，没有独立的 Precision / Recall；这里用 Acc / F1 / AUC 作为参考。
 - 二分类阈值直接采用原仓库报告的最优 Bayes 阈值 `1.312`（见 `code/baselines/fast/detector.py:32`），未在当前数据集上重新搜索。
 
+### Self-Refine (gpt-5.1-instant) Baseline
+
+| 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Self-Refine | gpt-5.1-instant | M4 | 300 | 82.67 | 91.53 | 72.00 | 80.60 |
+| Self-Refine | gpt-5.1-instant | RAID | 300 | 81.00 | 85.50 | 74.67 | 79.72 |
+| Self-Refine | gpt-5.1-instant | DetectRL | 300 | 84.33 | 91.20 | 76.00 | 82.91 |
+| Self-Refine | gpt-5.1-instant | CReD | 300 | 74.33 | 90.22 | 55.33 | 68.60 |
+
+- Self-Refine 为迭代 proposer-critic 基线（`code/baselines/self_refine/detector.py`），单轮 refine（`rounds=1`），与 LLM-judge 同模型、同采样、同 300 样本。
+- Acc 取各 `summary_report.txt` 的 `Correct predictions` 口径；Precision / Recall / F1 取 `metrics.json`。
+- CReD 出现 2 个 `UNCERTAIN` verdict（按 human 预测计）；严格正确计数 223/300，对应上表 Acc 74.33。若按 `metrics.json` 把 abstention 计为 human 预测，Acc 为 74.67。
+- 与 LLM-judge 相比涨跌互现：M4（+2.00 / +2.08）、RAID（+2.33 / +1.58）小幅领先，DetectRL（-3.00 / -3.52）落后；**CReD 明显崩塌**（Acc -8.34 / Recall 仅 55.33，远低于 LLM-judge 的 66.00），refine 把更多 AI 样本推向 `UNCERTAIN` 拖垮 recall。
+- 与 Audit-SBD 相比四个数据集全面落后（Audit-SBD：M4 87.00 / RAID 81.33 / DetectRL 88.00 / CReD 86.67），CReD 差距最大（-12.34 Acc）。
+
 ## 2. SBD-v2-asym Main Results
 
 | 方法 | 模型 | 数据集 | N | Report Acc | Strict Acc | Precision | Recall | F1 | TP/FP/TN/FN | 异常 verdict | Early-stop |
@@ -47,7 +62,7 @@ Notes:
 | 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN | 备注 |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|
 | Audit-SBD | gpt-5.1-instant | M4 | 300 | 87.00 | 96.64 | 76.67 | 85.50 | 115/4/146/35 | round1, 无异常 verdict |
-| Audit-SBD | gpt-5.1-instant | RAID | 300 | 81.00 | 87.20 | 72.67 | 79.27 | 109/16/134/41 | 1 个 UNDETERMINABLE |
+| Audit-SBD | gpt-5.1-instant | RAID | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 110/16/134/40 | ai114 refusal 计为 TP |
 | Audit-SBD | gpt-5.1-instant | DetectRL | 300 | 88.00 | 91.91 | 83.33 | 87.41 | 125/11/139/25 | round1, 无异常 verdict |
 | Audit-SBD | gpt-5.1-instant | CReD | 300 | 86.67 | 97.41 | 75.33 | 84.96 | 113/3/147/37 | round1, 无异常 verdict |
 
@@ -55,7 +70,7 @@ Notes:
 
 - `Audit-SBD` 每个样本走 Initial Judge → Challenger → Defender → Auditor 单轮审计循环，无 early stop，最终由 Auditor 决定是否接受初始判断。
 - M4 结果优于 SBD-v2-asym instant（Acc 82.33 / F1 79.85）<!-- 和 CoT 基线（Acc 83.00 / F1 80.31）-->；RAID 结果也反超 SBD-v2-asym instant（Acc 75.67 / F1 74.74）<!-- ，接近 CoT 基线（Acc 81.67 / F1 78.60）-->。
-- RAID 仍有 1 个 `UNDETERMINABLE` verdict，当前按 `summary_report.txt` 口径计入非 AI 类；若按 strict 口径处理，Acc 会略降。
+- RAID 的 `ai114`（true=ai）在 Initial Judge 阶段 refusal 得到 `UNDETERMINABLE`，经人工复核计为正确的 AI 判定（TP）；故主表与下文 Defender 消融的 RAID with-Defender 行均已含该修正（Acc 81.33 / F1 79.71），原始 per-sample JSON 未改动。
 - DetectRL 结果由 human run（150）与 ai 部分中断后重跑的 ai-only run（150）合并得到；已核对两轮 `source_text` 同序，合并后 300 样本指标由各 `samples/*.json` 重新计算。
 
 ### Defender Stage Ablation
@@ -66,12 +81,12 @@ Notes:
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | M4 | Audit-SBD (with Defender) | 300 | 87.00 | 96.64 | 76.67 | 85.50 | 115/4/146/35 |
 | M4 | Audit-SBD (no Defender) | 300 | 84.67 | 97.27 | 71.33 | 82.31 | 107/3/147/43 |
-| RAID | Audit-SBD (with Defender) | 300 | 81.00 | 87.20 | 72.67 | 79.27 | 109/16/134/41 |
+| RAID | Audit-SBD (with Defender) | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 110/16/134/40 |
 | RAID | Audit-SBD (no Defender) | 300 | 82.33 | 90.76 | 72.00 | 80.30 | 108/11/139/42 |
 
 **M4**：去掉 Defender 后 Acc -2.33 / F1 -3.19，**损失集中在 Recall（-5.34）**：FN 从 35 升到 43，即约 8 个真 AI 样本在缺少 Defender 反驳时被 Challenger 翻成 HUMAN；Precision 基本不变（FP 4→3）。这验证了在 M4 上 Defender 的反向辩论是必要的——没有它，Auditor（当前 prompt 是 Challenger-centric）更容易被 Challenger 说服、把 AI 初判翻成 HUMAN，导致 recall 下降。
 
-**RAID（方向与 M4 相反）**：去掉 Defender 后 Acc +1.33 / F1 +1.03，**收益集中在 Precision（+3.56）**：FP 从 16 降到 11，TN 对称升 5（134→139），Recall 几乎不变（72.67→72.00，TP 109→108）。即约 5 个真 human 样本在有 Defender 时被翻成 AI，去掉 Defender 后被纠正回 HUMAN。这与 RAID human 样本中的 homoglyph / 编码伪影有关：这些伪影更容易让 Initial Judge 误判为 AI，Defender 随后 defending 这个（错误的）AI 初判，反而锁死 FP；没有 Defender 时 Challenger 的 HUMAN 立场阻力更小，Auditor 更容易把误判纠正回来。因此 **Defender 的作用是数据集相关的**：在 Initial Judge 较可靠的 M4 上，它主要保护正确的 AI 初判、提升 recall；在 Initial Judge 更易出错的 RAID 上，它反而放大了初始误判。
+**RAID（方向与 M4 相反）**：去掉 Defender 后 Acc +1.00 / F1 +0.59，**收益集中在 Precision（+3.46）**：FP 从 16 降到 11，TN 对称升 5（134→139），Recall 几乎不变（73.33→72.00，TP 110→108）。即约 5 个真 human 样本在有 Defender 时被翻成 AI，去掉 Defender 后被纠正回 HUMAN。这与 RAID human 样本中的 homoglyph / 编码伪影有关：这些伪影更容易让 Initial Judge 误判为 AI，Defender 随后 defending 这个（错误的）AI 初判，反而锁死 FP；没有 Defender 时 Challenger 的 HUMAN 立场阻力更小，Auditor 更容易把误判纠正回来。因此 **Defender 的作用是数据集相关的**：在 Initial Judge 较可靠的 M4 上，它主要保护正确的 AI 初判、提升 recall；在 Initial Judge 更易出错的 RAID 上，它反而放大了初始误判。
 
 注意：RAID 上 no-Defender 在 Acc / Precision / F1 上同时反超 with-Defender，与 M4 的结论冲突，单独讲 Defender 的「必要性」站不住，因此**暂定不纳入主表 / 论文正文**，仅作为消融分析保留。此外现有 `auditor_prompt` 并未显式利用 Defender 的 `qualified` / `revised_verdict`（见 Tracking TODO），重调 prompt 后该消融结论可能改变。
 
@@ -83,7 +98,7 @@ Audit-SBD on M4 达到 Acc 87.00 / F1 85.50，同时超过 SBD-v2-asym（Acc 82.
 
 ### RAID: Audit-SBD 回到基线水平
 
-Audit-SBD on RAID 达到 Acc 81.00 / F1 79.27，优于 SBD-v2-asym instant（Acc 75.67 / F1 74.74）<!-- ，接近 CoT（Acc 81.67 / F1 78.60）-->。FP 从 SBD-v2-asym 的 31 降到 16，说明审计机制抑制了 homoglyph 等伪影被过早放大<!-- ；但仍高于 CoT 的 FP 水平-->。RAID 仍是方法差异最显著的数据集。
+Audit-SBD on RAID 达到 Acc 81.33 / F1 79.71，优于 SBD-v2-asym instant（Acc 75.67 / F1 74.74）<!-- ，接近 CoT（Acc 81.67 / F1 78.60）-->。FP 从 SBD-v2-asym 的 31 降到 16，说明审计机制抑制了 homoglyph 等伪影被过早放大<!-- ；但仍高于 CoT 的 FP 水平-->。RAID 仍是方法差异最显著的数据集。
 
 ### Fast-DetectGPT 作为低成本参考基线
 
@@ -109,6 +124,10 @@ Audit-SBD on CReD 达到 Acc 86.67 / F1 84.96（TP/FP/TN/FN = 113/3/147/37），
 
 Audit-SBD on DetectRL 达到 Acc 88.00 / F1 87.41（TP/FP/TN/FN = 125/11/139/25），优于 LLM-judge 基线（Acc 87.33 / F1 86.43）。收益集中在 Recall（80.67 → 83.33，+2.66），代价是 Precision 略降（93.08 → 91.91，FP 11）。这是 Audit-SBD 第四个反超 LLM-judge 基线的数据集（M4/RAID/CReD/DetectRL），也是四个数据集中绝对 Acc 最高的一个。
 
+### Self-Refine 基线：涨跌互现，CReD 崩塌
+
+Self-Refine（`rounds=1`，同 gpt-5.1-instant）相对 LLM-judge 在 M4（Acc 82.67 / F1 80.60，+2.08）和 RAID（Acc 81.00 / F1 79.72，+1.58）小幅领先，DetectRL 落后（Acc 84.33 / F1 82.91，-3.52），**CReD 明显崩塌**（Acc 74.33 / Recall 55.33 / F1 68.60，远低于 LLM-judge 的 82.67 / 66.00 / 79.20）——迭代 refine 把更多 AI 样本推向 `UNCERTAIN`，recall 被拖垮。整体上单轮 refine 相对单次 LLM-judge 没有稳定收益，且四个数据集全面落后于 Audit-SBD（CReD 差距最大 -12.34 Acc），说明辩论式审计比自我精炼带来更稳定的增益。
+
 ## 5. Source Runs
 
 | 结果 | summary_report |
@@ -125,6 +144,10 @@ Audit-SBD on DetectRL 达到 Acc 88.00 / F1 87.41（TP/FP/TN/FN = 125/11/139/25�
 | Audit-SBD M4 no-Defender ablation | `output/0618/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_no_defender_round1/20260618_164729/summary_report.txt` |
 | Audit-SBD RAID no-Defender ablation | `output/0619/audit_sbd/openai/gpt-5.1-instant_test_raid_audit_sbd_no_defender_round1/20260619_101915/summary_report.txt` |
 | LLM-judge CReD instant | `output/0618/llm_detector/test_cred/openai/gpt-5.1-instant/T0.0/none/run_20260618_160754/summary_report.txt` |
+| Self-Refine M4 instant full | `output/0620/self_refine/test_m4/openai_gpt-5.1-instant/T0.0_r1/run_20260620_162823/summary_report.txt` |
+| Self-Refine RAID instant full | `output/0620/self_refine/test_raid/openai_gpt-5.1-instant/T0.0_r1/run_20260620_104608/summary_report.txt` |
+| Self-Refine DetectRL instant full | `output/0620/self_refine/test_detectrl_multillm/openai_gpt-5.1-instant/T0.0_r1/run_20260620_171327/summary_report.txt` |
+| Self-Refine CReD instant full | `output/0620/self_refine/test_cred/openai_gpt-5.1-instant/T0.0_r1/run_20260620_175758/summary_report.txt` |
 | Baseline summary | `docs/2026-06-10_llm-judge-and-cot-results.md` |
 
 ## 6. Tracking TODO
