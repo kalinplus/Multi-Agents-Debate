@@ -81,10 +81,26 @@ First give your step by step analysis, then end with your final decision in a JS
 ```
 """
 
+_TEMPLATE_4CLASS = """\
+Analyze the following text and classify it into one of four categories, based on the origin of its CONTENT (what it says) and its EXPRESSION (how it is worded):
+
+- level0: fully human — human content written in human expression.
+- level1: human content, AI-rewritten expression — a human wrote the ideas, but an AI rephrased or rewrote the wording.
+- level2: AI content, humanized expression — an AI generated the content, then it was disguised or humanized to look human-written.
+- level3: fully AI — both the content and the expression are AI-generated.
+
+<source_text>
+{text}
+</source_text>
+
+Respond ONLY with a valid JSON object: {{"level": "level0" | "level1" | "level2" | "level3", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence about content and expression"}}
+"""
+
 # -- Prompt registry --
 
 THEORY_PROMPTS = {
     "none": _TEMPLATE,
     "none_few-shot": _TEMPLATE_FEW_SHOT.replace("{examples}", _EXAMPLES),
     "cot": _TEMPLATE_COT,
+    "4class": _TEMPLATE_4CLASS,
 }

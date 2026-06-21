@@ -74,6 +74,20 @@ DATASET_CONFIG = {
         "root_dir": f"{DATA_ROOT}/Test/cred",
         "human_file": "cred_human.json",
         "machine_file": "cred_machine.json"
+    },
+    "test_hart": {
+        "root_dir": f"{DATA_ROOT}/Test",
+        "data_file": "hart/hart_4class.json"
+    },
+    "test_apt": {
+        "root_dir": f"{DATA_ROOT}/Test",
+        "human_file": "apt/apt_human.json",
+        "machine_file": "apt/apt_machine.json"
+    },
+    "test_imbd": {
+        "root_dir": f"{DATA_ROOT}/Test",
+        "human_file": "imbd/imbd_human.json",
+        "machine_file": "imbd/imbd_machine.json"
     }
 }
 
@@ -473,6 +487,61 @@ class TestCredDataSource(BaseJSONDataSource):
     def get_available_models(self) -> List[str]:
         return ["mixed"]
 
+class TestAptDataSource(BaseJSONDataSource):
+    """测试数据集加载策略 - APT-Eval (AI-polished) 子集"""
+
+    def __init__(self, data_root: str = DATASET_CONFIG['test_apt']['root_dir']):
+        human_file = os.path.join(data_root, DATASET_CONFIG['test_apt']['human_file'])
+        machine_file = os.path.join(data_root, DATASET_CONFIG['test_apt']['machine_file'])
+        super().__init__(human_file, machine_file)
+
+    def get_available_domains(self) -> List[str]:
+        return []
+
+    def get_available_models(self) -> List[str]:
+        return ["mixed"]
+
+
+class TestImbdDataSource(BaseJSONDataSource):
+    """测试数据集加载策略 - ImBD (AI-polished) 子集"""
+
+    def __init__(self, data_root: str = DATASET_CONFIG['test_imbd']['root_dir']):
+        human_file = os.path.join(data_root, DATASET_CONFIG['test_imbd']['human_file'])
+        machine_file = os.path.join(data_root, DATASET_CONFIG['test_imbd']['machine_file'])
+        super().__init__(human_file, machine_file)
+
+    def get_available_domains(self) -> List[str]:
+        return []
+
+    def get_available_models(self) -> List[str]:
+        return ["mixed"]
+
+
+class TestHartDataSource(DataSourceStrategy):
+    """测试数据集加载策略 - HART 4分类子集（单文件含 level0-3，非二分类配对）"""
+
+    LEVELS = ["level0", "level1", "level2", "level3"]
+
+    def __init__(self, data_root: str = DATASET_CONFIG['test_hart']['root_dir']):
+        self.data_file = os.path.join(data_root, DATASET_CONFIG['test_hart']['data_file'])
+
+    def load(self, max_samples: int = -1, **kwargs) -> Tuple[dict, int]:
+        if not os.path.exists(self.data_file):
+            raise FileNotFoundError(f"Data file not found: {self.data_file}")
+        with open(self.data_file, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        levels = {lv: data[lv] for lv in self.LEVELS}
+        if max_samples > 0:
+            levels = {lv: texts[:max_samples] for lv, texts in levels.items()}
+        n_samples = sum(len(texts) for texts in levels.values())
+        return levels, n_samples
+
+    def get_available_domains(self) -> List[str]:
+        return []
+
+    def get_available_models(self) -> List[str]:
+        return ["mixed"]
+
 class DataLoader:
     """统一数据加载器"""
 
@@ -494,6 +563,9 @@ class DataLoader:
         "test_evobench": TestEvoBenchDataSource,
         "test_raid_attacks": TestRaidAttacksDataSource,
         "test_cred": TestCredDataSource,
+        "test_hart": TestHartDataSource,
+        "test_apt": TestAptDataSource,
+        "test_imbd": TestImbdDataSource,
     }
 
     def __init__(self, data_source: str = "main", **kwargs):
@@ -527,8 +599,13 @@ class DataLoader:
         Returns:
             (人类文本列表, AI文本列表)
         """
-        human_texts, ai_texts = self.strategy.load(max_samples=max_samples, **kwargs)
-        return data_wrapper(human_texts, ai_texts)
+        result = self.strategy.load(max_samples=max_samples, **kwargs)
+        # binary strategies return (human_texts, ai_texts); multiclass strategies
+        # (e.g. HART 4-class) return (levels_dict, n_samples) already in final shape
+        if isinstance(result[0], list):
+            human_texts, ai_texts = result
+            return data_wrapper(human_texts, ai_texts)
+        return result
 
     def get_available_domains(self) -> List[str]:
         """获取可用数据域"""
@@ -583,6 +660,16 @@ def load_raid_attacks_data(attack_type: str = "homoglyph", max_samples: int = -1
 def load_cred_data(max_samples: int = -1, **kwargs):
     """CReD数据加载便捷函数"""
     loader = DataLoader("test_cred")
+    return loader.load(max_samples=max_samples, **kwargs)
+
+def load_apt_data(max_samples: int = -1, **kwargs):
+    """APT-Eval (AI-polished) 数据加载便捷函数"""
+    loader = DataLoader("test_apt")
+    return loader.load(max_samples=max_samples, **kwargs)
+
+def load_imbd_data(max_samples: int = -1, **kwargs):
+    """ImBD (AI-polished) 数据加载便捷函数"""
+    loader = DataLoader("test_imbd")
     return loader.load(max_samples=max_samples, **kwargs)
 
 def load_base_data(dataset: str, source_model: str, max_samples: int = -1):

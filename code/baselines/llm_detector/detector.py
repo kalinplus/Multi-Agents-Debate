@@ -86,7 +86,10 @@ class LLMDetector:
             base_url=self.base_url
         )
 
-        result = self._parse_response(response)
+        if self.theory == "4class":
+            result = self._parse_response_4class(response)
+        else:
+            result = self._parse_response(response)
         result['raw_response'] = response
         if self.agent.last_thinking:
             result['thinking'] = self.agent.last_thinking
@@ -138,6 +141,40 @@ class LLMDetector:
             "summary": reasoning
         }
 
+    def _parse_response_4class(self, response: str) -> Dict:
+        """Parse LLM response for 4-class (level0-3) detection."""
+        VALID_LEVELS = ["level0", "level1", "level2", "level3"]
+        json_data = extract_json(response)
+
+        if json_data is None:
+            print(f"[WARNING] Could not extract JSON from response")
+            print(f"[DEBUG] Raw response:\n{response[:500]}")
+            return {
+                "verdict": self.VERDICT_UNCERTAIN,
+                "detection_score": 0.5,
+                "summary": "Failed to parse response"
+            }
+
+        level = json_data.get("level", self.VERDICT_UNCERTAIN)
+        if level not in VALID_LEVELS:
+            print(f"[WARNING] Invalid level '{level}', defaulting to UNCERTAIN")
+            level = self.VERDICT_UNCERTAIN
+
+        try:
+            confidence = float(json_data.get("confidence", 0.5))
+            confidence = max(0.0, min(1.0, confidence))
+        except (ValueError, TypeError):
+            print(f"[WARNING] Invalid confidence value, defaulting to 0.5")
+            confidence = 0.5
+
+        reasoning = json_data.get("reasoning", "")
+
+        return {
+            "verdict": level,
+            "detection_score": confidence,
+            "summary": reasoning
+        }
+
     def _save_result(self, result: Dict, text: str, output_path: Path):
         """Save detection result to file"""
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -166,6 +203,9 @@ class LLMDetector:
         """
         Dataset detection with result collection and analysis
         """
+        if self.theory == "4class":
+            return self._detect_dataset_multiclass(data, output_dir)
+
         if not data or 'original' not in data or 'sampled' not in data:
             raise ValueError("Data must contain 'original' and 'sampled' keys")
 
@@ -220,6 +260,68 @@ class LLMDetector:
             verdict_counts[verdict] = verdict_counts.get(verdict, 0) + 1
 
         summary = {
+            "total_samples": len(results),
+            "verdict_distribution": verdict_counts,
+            "evaluation_metrics": metrics
+        }
+
+        return {
+            "results": results,
+            "summary": summary
+        }
+
+    def _detect_dataset_multiclass(
+        self,
+        data: Dict,
+        output_dir: Optional[Path] = None
+    ) -> Dict:
+        """4-class (level0-3) dataset detection."""
+        levels = ["level0", "level1", "level2", "level3"]
+        if not data or not all(lv in data for lv in levels):
+            raise ValueError("4-class data must contain level0-3 keys")
+
+        if output_dir:
+            output_dir = Path(output_dir)
+            output_dir.mkdir(parents=True, exist_ok=True)
+
+        individual_dir = output_dir / "individual_results" if output_dir else None
+        if individual_dir:
+            individual_dir.mkdir(parents=True, exist_ok=True)
+
+        results = []
+        total_texts = sum(len(data[lv]) for lv in levels)
+        print(f"[INFO] Starting 4-class detection on {total_texts} texts...")
+
+        for lv in levels:
+            print(f"\n[INFO] Processing {len(data[lv])} {lv} texts...")
+            for idx, text in enumerate(data[lv]):
+                print(f"\n[INFO] Processing {lv}_{idx:04d}...")
+                text_output_path = individual_dir / f"{lv}_{idx:04d}.json" if individual_dir else None
+                result = self.detect(text, label=lv, output_path=text_output_path)
+                results.append(result)
+
+        metrics = _calculate_metrics_multiclass(results, levels)
+
+        if output_dir:
+            config = {
+                "baseline_type": "llm_detector",
+                "task": "4class",
+                "model": self.model_name,
+                "temperature": self.temperature,
+                "theory": self.theory,
+                "reasoning_effort": self.reasoning_effort,
+                "total_samples": len(results)
+            }
+            _save_summary_multiclass(output_dir, config, metrics, results)
+            print(f"\n[INFO] Dataset summary saved to {output_dir}")
+
+        verdict_counts = {}
+        for result in results:
+            verdict = result.get("verdict", self.VERDICT_UNCERTAIN)
+            verdict_counts[verdict] = verdict_counts.get(verdict, 0) + 1
+
+        summary = {
+            "task": "4class",
             "total_samples": len(results),
             "verdict_distribution": verdict_counts,
             "evaluation_metrics": metrics
@@ -312,6 +414,85 @@ def _save_summary(output_dir: Path, config: Dict, metrics: Dict, results: List[D
     print(f"\n[INFO] Summary saved to {output_dir}")
 
 
+def _calculate_metrics_multiclass(results: List[Dict], levels: List[str]) -> Dict:
+    """Calculate accuracy, macro P/R/F1, per-level metrics and confusion matrix."""
+    total = len(results)
+    correct = sum(1 for r in results if r.get("true_label") == r.get("verdict"))
+
+    confusion = {t: {p: 0 for p in levels} for t in levels}
+    for r in results:
+        t, p = r.get("true_label"), r.get("verdict")
+        if t in confusion and p in confusion[t]:
+            confusion[t][p] += 1
+
+    per_level = {}
+    precisions, recalls, f1s = [], [], []
+    for lv in levels:
+        tp = confusion[lv][lv]
+        fp = sum(confusion[t][lv] for t in levels) - tp
+        fn = sum(confusion[lv][p] for p in levels) - tp
+        precision = tp / (tp + fp) if (tp + fp) else 0.0
+        recall = tp / (tp + fn) if (tp + fn) else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+        per_level[lv] = {"precision": precision, "recall": recall, "f1": f1}
+        precisions.append(precision)
+        recalls.append(recall)
+        f1s.append(f1)
+
+    return {
+        "accuracy": correct / total if total else 0,
+        "macro_precision": sum(precisions) / len(levels),
+        "macro_recall": sum(recalls) / len(levels),
+        "macro_f1": sum(f1s) / len(levels),
+        "per_level": per_level,
+        "confusion_matrix": confusion,
+    }
+
+
+def _save_summary_multiclass(output_dir: Path, config: Dict, metrics: Dict, results: List[Dict]):
+    """Save 4-class summary report."""
+    with open(output_dir / "config.json", 'w', encoding='utf-8') as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+
+    with open(output_dir / "metrics.json", 'w', encoding='utf-8') as f:
+        json.dump(metrics, f, ensure_ascii=False, indent=2)
+
+    verdict_counts = {}
+    for result in results:
+        verdict = result['verdict']
+        verdict_counts[verdict] = verdict_counts.get(verdict, 0) + 1
+
+    with open(output_dir / "summary_report.txt", 'w', encoding='utf-8') as f:
+        f.write("=" * 60 + "\n")
+        f.write("LLM Detector 4-Class Detection Report\n")
+        f.write("=" * 60 + "\n\n")
+        f.write("Configuration:\n")
+        for key, value in config.items():
+            f.write(f"  {key}: {value}\n")
+        f.write("\n" + "=" * 60 + "\n")
+        f.write("Results Summary:\n")
+        f.write("=" * 60 + "\n")
+        f.write(f"Total samples processed: {len(results)}\n")
+        f.write("\nVerdict Distribution:\n")
+        for verdict, count in verdict_counts.items():
+            f.write(f"  {verdict}: {count}\n")
+        f.write(f"\nAccuracy: {metrics['accuracy']:.4f}\n")
+        f.write(f"Macro Precision: {metrics['macro_precision']:.4f}\n")
+        f.write(f"Macro Recall: {metrics['macro_recall']:.4f}\n")
+        f.write(f"Macro F1: {metrics['macro_f1']:.4f}\n")
+        f.write("\nPer-Level Metrics:\n")
+        for lv, m in metrics["per_level"].items():
+            f.write(f"  {lv}: P={m['precision']:.4f} R={m['recall']:.4f} F1={m['f1']:.4f}\n")
+        f.write("\nConfusion Matrix (rows=true, cols=pred):\n")
+        levels = list(metrics["confusion_matrix"].keys())
+        f.write("          " + " ".join(f"{lv:>8s}" for lv in levels) + "\n")
+        for t in levels:
+            row = metrics["confusion_matrix"][t]
+            f.write(f"  {t:>8s} " + " ".join(f"{row[p]:>8d}" for p in levels) + "\n")
+
+    print(f"\n[INFO] Summary saved to {output_dir}")
+
+
 def parse_args():
     """Parse command line arguments"""
     parser = argparse.ArgumentParser(description="LLM baseline for AI text detection")
@@ -327,7 +508,7 @@ def parse_args():
     parser.add_argument("--sleep", "-s", type=float, default=1.0,
                        help="Sleep time between API calls")
     parser.add_argument("--theory", type=str, default="none",
-                       choices=["none", "none_few-shot", "cot"],
+                       choices=["none", "none_few-shot", "cot", "4class"],
                        help="Detection prompt variant")
     parser.add_argument("--reasoning-effort", type=str, default=None,
                        choices=["none", "low", "medium", "high"],
@@ -372,7 +553,12 @@ def main():
     print("=" * 60)
 
     data, _ = load_data(args)
-    print(f"[INFO] Loaded {len(data['original']) + len(data['sampled'])} texts ({len(data['original'])} human, {len(data['sampled'])} AI)")
+    if args.theory == "4class":
+        levels = ["level0", "level1", "level2", "level3"]
+        counts = " ".join(f"{lv}={len(data[lv])}" for lv in levels)
+        print(f"[INFO] Loaded {sum(len(data[lv]) for lv in levels)} texts ({counts})")
+    else:
+        print(f"[INFO] Loaded {len(data['original']) + len(data['sampled'])} texts ({len(data['original'])} human, {len(data['sampled'])} AI)")
 
     detector = LLMDetector(
         model_name=args.model,
