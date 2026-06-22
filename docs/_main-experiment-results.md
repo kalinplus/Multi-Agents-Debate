@@ -165,6 +165,21 @@ CoT（同一 `llm_detector` 单次调用，`reasoning_effort=medium`）相对 LL
 
 另一种 CoT（`gpt-5.1-thinking` + `reasoning_effort=low`）行为过度保守：Precision 接近 100（M4/CReD 达 100），但 Recall 仅 50–75（CReD 低至 50），low effort 下模型系统性不愿给出 AI 判定。相对 instant+medium CoT 全面更差（F1 -2.79 ~ -11.24），相对 LLM-judge 在 CReD 上明显落后（Acc -7.67 / Recall -16.00），相对 AHA 四个数据集全面落后（CReD -11.67 Acc）。结论：thinking 模型在 low effort 下并不优于 instant+medium，过度保守反而拖垮 recall。
 
+### AI-Polished 场景(APT / ImBD,`polished` prompt):暂不纳入主实验
+
+`polished` 是 `llm_detector` 的一套独立 prompt(`code/baselines/llm_detector/prompts.py:99`),把判定从「人 vs AI 原生生成」改成「纯人类撰写 vs 经 AI 润色 / 扩写 / 改写」,并规定 AI revising 一律判 `AI_GENERATED`,对应两个新数据集 `test_apt`、`test_imbd`。在该场景下对齐 LLM-judge 与 AHA(均 gpt-5.1-instant, reasoning_effort=medium, 300 samples,metrics 口径):
+
+| 方法(prompt) | 数据集 | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN |
+|---|---|---:|---:|---:|---:|---:|---|
+| LLM-judge (polished) | test_apt | 300 | 79.00 | 89.91 | 65.33 | 75.68 | 98/11/139/52 |
+| AHA (polished) | test_apt | 300 | 79.00 | 93.07 | 62.67 | 74.90 | 94/7/143/56 |
+| LLM-judge (polished) | test_imbd | 300 | 84.67 | 81.71 | 89.33 | 85.35 | 134/30/120/16 |
+| AHA (polished) | test_imbd | 300 | 81.00 | 76.57 | 89.33 | 82.46 | 134/41/109/16 |
+
+- AHA 在 polished 场景下相对单次 LLM-judge **没有增益**:test_apt 持平(Acc 79.00 vs 79.00,F1 -0.78),test_imbd 反而倒退(Acc -3.67 / F1 -2.89,FP 30→41)。这与主实验(M4/RAID/DetectRL/CReD)上 AHA 全面反超基线的结论相反。
+- 推测原因:polished 把「人类内容 + AI 表达」也判为 AI,判定边界本身更模糊,审计式多步框架在这种边界模糊任务上不优于单次判断,Challenger/Defender 辩论反而引入噪声。
+- **决策:AI-polished 场景效果不好,暂不纳入主实验考量。** 相关 run 见第 5 节末尾标注项。
+
 ## 5. Source Runs
 
 | 结果 | summary_report |
@@ -193,6 +208,10 @@ CoT（同一 `llm_detector` 单次调用，`reasoning_effort=medium`）相对 LL
 | Self-Refine RAID instant full | `output/0620/self_refine/test_raid/openai_gpt-5.1-instant/T0.0_r1/run_20260620_104608/summary_report.txt` |
 | Self-Refine DetectRL instant full | `output/0620/self_refine/test_detectrl_multillm/openai_gpt-5.1-instant/T0.0_r1/run_20260620_171327/summary_report.txt` |
 | Self-Refine CReD instant full | `output/0620/self_refine/test_cred/openai_gpt-5.1-instant/T0.0_r1/run_20260620_175758/summary_report.txt` |
+| LLM-judge test_apt polished (暂不纳入主实验) | `output/0621/llm_detector/test_apt/openai/gpt-5.1-instant/T0.0/polished/run_20260621_212445/summary_report.txt` |
+| LLM-judge test_imbd polished (暂不纳入主实验) | `output/0621/llm_detector/test_imbd/openai/gpt-5.1-instant/T0.0/polished/run_20260621_214114/summary_report.txt` |
+| AHA test_apt polished (暂不纳入主实验) | `output/0621/audit_sbd/openai/gpt-5.1-instant_test_apt_audit_sbd_polished_round1/20260621_212256/summary_report.txt` |
+| AHA test_imbd polished (暂不纳入主实验) | `output/0621/audit_sbd/openai/gpt-5.1-instant_test_imbd_audit_sbd_polished_round1/20260621_221259/summary_report.txt` |
 | Baseline summary | `docs/2026-06-10_llm-judge-and-cot-results.md` |
 
 ## 6. Tracking TODO
