@@ -81,3 +81,47 @@ Consider the latest judgment above in light of the reviewer's critique.
 Revise your verdict and reasoning if the critique identifies valid gaps; if your prior reasoning is already sound, you may maintain it.
 Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
 """
+
+# -- Polished variants (APT / IMDB polished-vs-human) --
+# Same task framing as the LLM-judge `polished` theory: AI-assisted production
+# or revision counts as AI_GENERATED.
+PROPOSER_INITIAL_PROMPT_POLISHED = """\
+Analyze the following text and determine whether it is purely human-written or has been produced or revised with AI assistance (like polishing, expanding or rewriting). For this kind of AI revising, classify it as AI_GENERATED.
+
+<source_text>
+{text}
+</source_text>
+
+Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
+"""
+
+PROPOSER_REFINE_PROMPT_POLISHED = """\
+Analyze the following text and determine whether it is purely human-written or has been produced or revised with AI assistance (like polishing, expanding or rewriting). For this kind of AI revising, classify it as AI_GENERATED.
+
+<source_text>
+{text}
+</source_text>
+
+<prior_history>
+{history}
+</prior_history>
+
+Consider the latest judgment above in light of the reviewer's critique.
+Revise your verdict and reasoning if the critique identifies valid gaps; if your prior reasoning is already sound, you may maintain it.
+Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
+"""
+
+# -- Prompt registry (mirrors llm_detector.THEORY_PROMPTS) --
+# Critic is theory-agnostic (reviews judgment quality, not the task framing), shared across theories.
+THEORY_PROMPTS = {
+    "none": {
+        "proposer_initial": PROPOSER_INITIAL_PROMPT,
+        "critic": CRITIC_PROMPT,
+        "proposer_refine": PROPOSER_REFINE_PROMPT,
+    },
+    "polished": {
+        "proposer_initial": PROPOSER_INITIAL_PROMPT_POLISHED,
+        "critic": CRITIC_PROMPT,
+        "proposer_refine": PROPOSER_REFINE_PROMPT_POLISHED,
+    },
+}

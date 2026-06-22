@@ -20,7 +20,7 @@ if str(CODE_DIR) not in sys.path:
 from utils.agent import Agent
 from utils.extract_json import extract_json
 from baselines.base import BaseDetector
-from baselines.self_refine.prompts import PROPOSER_INITIAL_PROMPT, CRITIC_PROMPT, PROPOSER_REFINE_PROMPT
+from baselines.self_refine.prompts import THEORY_PROMPTS
 from dataloader import load_data
 
 MAX_COMPLETION_TOKENS = 4096
@@ -40,7 +40,12 @@ class SelfRefineDetector(BaseDetector):
         reasoning_effort: str = None,
         api_key: str = None,
         base_url: str = None,
+        theory: str = "none",
     ):
+        if theory not in THEORY_PROMPTS:
+            raise ValueError(f"Theory '{theory}' not in {list(THEORY_PROMPTS.keys())}")
+        self.theory = theory
+        self.prompts = THEORY_PROMPTS[theory]
         self.model_name = model_name
         self.temperature = temperature
         self.sleep_time = sleep_time
@@ -66,7 +71,7 @@ class SelfRefineDetector(BaseDetector):
 
         # Step 1: initial judgment
         raw_initial = self.proposer.query(
-            messages=[{"role": "user", "content": PROPOSER_INITIAL_PROMPT.format(text=text)}],
+            messages=[{"role": "user", "content": self.prompts["proposer_initial"].format(text=text)}],
             max_tokens=MAX_COMPLETION_TOKENS,
             api_key=self.api_key,
             temperature=self.temperature,
@@ -81,7 +86,7 @@ class SelfRefineDetector(BaseDetector):
         for r in range(1, self.rounds + 1):
             # critic
             raw_critique = self.critic.query(
-                messages=[{"role": "user", "content": CRITIC_PROMPT.format(text=text, current_judgment=json.dumps(current_judgment, ensure_ascii=False))}],
+                messages=[{"role": "user", "content": self.prompts["critic"].format(text=text, current_judgment=json.dumps(current_judgment, ensure_ascii=False))}],
                 max_tokens=MAX_COMPLETION_TOKENS,
                 api_key=self.api_key,
                 temperature=self.temperature,
@@ -93,7 +98,7 @@ class SelfRefineDetector(BaseDetector):
             # proposer refine
             history = self._build_history(transcript)
             raw_refined = self.proposer.query(
-                messages=[{"role": "user", "content": PROPOSER_REFINE_PROMPT.format(text=text, history=history)}],
+                messages=[{"role": "user", "content": self.prompts["proposer_refine"].format(text=text, history=history)}],
                 max_tokens=MAX_COMPLETION_TOKENS,
                 api_key=self.api_key,
                 temperature=self.temperature,
@@ -196,6 +201,7 @@ class SelfRefineDetector(BaseDetector):
                 "model": self.model_name,
                 "temperature": self.temperature,
                 "rounds": self.rounds,
+                "theory": self.theory,
                 "max_samples_per_class": len(data["original"]),
                 "actual_samples": len(results),
             }
@@ -356,12 +362,15 @@ def _save_dataset_summary(output_dir: Path, config: Dict, metrics: Dict, results
 def parse_args():
     parser = argparse.ArgumentParser(description="Self-Refine baseline for AI text detection")
     parser.add_argument("--data-source", type=str, default="test_raid",
-                        help="Data source to use")
+                        help="Data source to use, e.g. test_raid/test_m4/test_detectrl_multillm/test_realdet/test_evobench/test_cred/test_hart/test_apt/test_imbd")
     parser.add_argument("--max-samples", type=int, default=-1, help="Max samples per class (-1 for all)")
     parser.add_argument("--model", "-m", type=str, default="gpt-5.1")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--sleep", type=float, default=1.0)
     parser.add_argument("--rounds", type=int, default=1, help="Refinement rounds")
+    parser.add_argument("--theory", type=str, default="none",
+                        choices=["none", "polished"],
+                        help="Detection prompt variant")
     parser.add_argument("--reasoning-effort", type=str, default=None,
                         choices=["none", "low", "medium", "high"],
                         help="Reasoning effort (none to disable thinking for DeepSeek)")
@@ -381,6 +390,7 @@ def build_output_dir(args) -> Path:
         / args.data_source
         / args.model.replace("/", "_")
         / f"T{args.temperature}_r{args.rounds}"
+        / args.theory
         / f"run_{timestamp}"
     )
 
@@ -412,6 +422,7 @@ def main():
         temperature=args.temperature,
         sleep_time=args.sleep,
         rounds=args.rounds,
+        theory=args.theory,
         reasoning_effort=args.reasoning_effort,
         api_key=args.api_key,
         base_url=args.base_url,

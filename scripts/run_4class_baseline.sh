@@ -27,6 +27,7 @@ REASONING_EFFORT=
 # Only llm_detector implements 4-class detection
 METHODS=("llm_detector")
 DATASETS=("test_hart")
+# NOTE: test_apt / test_imbd are binary (human vs AI-polished), not 4-class; use run_baseline.sh for them.
 
 for method in "${METHODS[@]}"; do
     for dataset in "${DATASETS[@]}"; do

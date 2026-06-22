@@ -729,7 +729,8 @@ class DetectionDebate:
 def parse_args():
     parser = argparse.ArgumentParser("", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 
-    parser.add_argument("-d", "--data-source", type=str, default="test_raid", help="Dataset name for DataLoader")
+    parser.add_argument("-d", "--data-source", type=str, default="test_raid",
+                        help="Dataset name for DataLoader, e.g. test_raid/test_m4/test_detectrl_multillm/test_realdet/test_evobench/test_cred/test_hart/test_apt/test_imbd (test_raid_attacks needs --attack-type)")
     parser.add_argument("-o", "--output-root", type=str, default="output", help="Output root directory")
     parser.add_argument("-n", "--max-samples", type=int, default=-1, help="Max samples to process (-1 for all)")
     parser.add_argument("-k", "--api-key", type=str, default=None, help="OpenAI api key (fallback: OPENAI_API_KEY env)")
@@ -746,6 +747,9 @@ def parse_args():
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
     parser.add_argument("--mod-unified", action="store_true", default=False, help="Unified moderator: returns verdict directly when sufficient (no Judge)")
     parser.add_argument("--audit-no-defender", action="store_true", default=False, help="Audit-SBD ablation: skip Defender stage (Initial Judge -> Challenger -> Auditor)")
+    parser.add_argument("--theory", type=str, default="none",
+                        choices=["none", "polished"],
+                        help="Detection prompt variant (currently only audit-sbd honors 'polished')")
     parser.add_argument("--sample-label", type=str, default="both",
                         choices=["human", "ai", "both"],
                         help="Run only human samples, only ai samples, or both")
@@ -764,7 +768,7 @@ if __name__ == "__main__":
 
     # load prompt template and data
     if args.audit_sbd:
-        config_name = "config4detect_audit_sbd.json"
+        config_name = "config4detect_audit_sbd_polished.json" if args.theory == "polished" else "config4detect_audit_sbd.json"
     elif args.sbd_v2_asym:
         config_name = "config4detect_sbd_v2_asym.json"
     elif args.sbd_v2:
@@ -815,7 +819,8 @@ if __name__ == "__main__":
         round_value = args.max_round
     attack_suffix = f"_{args.attack_type}" if args.attack_type else ""
     label_suffix = "" if args.sample_label == "both" else f"_{args.sample_label}-only"
-    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}_round{round_value}{label_suffix}"
+    theory_suffix = f"_{args.theory}" if (args.audit_sbd and args.theory != "none") else ""
+    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}{theory_suffix}_round{round_value}{label_suffix}"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     save_file_dir = os.path.join(args.output_root, method_name, param_dir, timestamp)
     os.makedirs(save_file_dir, exist_ok=True)

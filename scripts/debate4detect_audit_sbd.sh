@@ -14,15 +14,17 @@ MODEL=openai/gpt-5.1-instant
 
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
 REASONING_EFFORT=
+# "none" (default) or "polished"
+THEORY="polished"
 
 # SAMPLE_LABEL: both / human / ai
 SAMPLE_LABEL=both
 
 # AUDIT_NO_DEFENDER: "" (default, with Defender) / "--audit-no-defender" (ablation: skip Defender stage)
-AUDIT_NO_DEFENDER="--audit-no-defender"
+AUDIT_NO_DEFENDER=""
 
-# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
-DATASETS=("test_raid")
+# DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred" "test_apt" "test_imbd")
+DATASETS=("test_apt" "test_imbd")
 
 for dataset in "${DATASETS[@]}"; do
     echo "===== Running $dataset (Audit-SBD) ====="
@@ -37,6 +39,7 @@ for dataset in "${DATASETS[@]}"; do
         $AUDIT_NO_DEFENDER \
         --sample-label "$SAMPLE_LABEL" \
         ${REASONING_EFFORT:+--reasoning-effort "$REASONING_EFFORT"} \
+        ${THEORY:+--theory "$THEORY"} \
         || echo "[ERROR] $dataset failed, continuing..."
     echo "===== Finished $dataset ====="
     echo

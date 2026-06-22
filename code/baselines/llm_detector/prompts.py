@@ -96,6 +96,16 @@ Analyze the following text and classify it into one of four categories, based on
 Respond ONLY with a valid JSON object: {{"level": "level0" | "level1" | "level2" | "level3", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence about content and expression"}}
 """
 
+_TEMPLATE_POLISHED = """\
+Analyze the following text and determine whether it is purely human-written or has been produced or revised with AI assistance (like polishing, expanding or rewriting). For this kind of AI revising, classify it as AI_GENERATED.
+
+<source_text>
+{text}
+</source_text>
+
+Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
+"""
+
 # -- Prompt registry --
 
 THEORY_PROMPTS = {
@@ -103,4 +113,5 @@ THEORY_PROMPTS = {
     "none_few-shot": _TEMPLATE_FEW_SHOT.replace("{examples}", _EXAMPLES),
     "cot": _TEMPLATE_COT,
     "4class": _TEMPLATE_4CLASS,
+    "polished": _TEMPLATE_POLISHED,
 }

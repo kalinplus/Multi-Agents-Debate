@@ -498,7 +498,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="LLM baseline for AI text detection")
 
     parser.add_argument("--data-source", type=str, default="test_raid",
-                       help="Data source to use")
+                       help="Data source to use, e.g. test_raid/test_m4/test_detectrl_multillm/test_realdet/test_evobench/test_cred/test_hart/test_apt/test_imbd")
     parser.add_argument("--max-samples", type=int, default=-1,
                        help="Maximum number of samples to process")
     parser.add_argument("--model", "-m", type=str, default="gpt-5.1",
@@ -508,7 +508,7 @@ def parse_args():
     parser.add_argument("--sleep", "-s", type=float, default=1.0,
                        help="Sleep time between API calls")
     parser.add_argument("--theory", type=str, default="none",
-                       choices=["none", "none_few-shot", "cot", "4class"],
+                       choices=["none", "none_few-shot", "cot", "4class", "polished"],
                        help="Detection prompt variant")
     parser.add_argument("--reasoning-effort", type=str, default=None,
                        choices=["none", "low", "medium", "high"],

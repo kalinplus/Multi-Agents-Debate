@@ -21,6 +21,7 @@ GPUS="1,2,4,5,6"
 export CUDA_VISIBLE_DEVICES="$GPUS"
 
 # Test subsets (150 human + 150 ai each); trim for a quick smoke test.
+# Other MAD dataloader subsets (binary): test_apt / test_imbd / test_realdet / test_evobench / test_detectrl
 DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
 
 # LAPD methods. Canonical names (fast_detect_gpt / roberta / ...) are assigned
