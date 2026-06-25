@@ -21,6 +21,7 @@ from utils.agent import Agent
 from utils.extract_json import extract_json
 from baselines.base import BaseDetector
 from baselines.self_refine.prompts import THEORY_PROMPTS
+from debate4detect import ATTACK_PERTURBATION_NOTICE
 from dataloader import load_data
 
 MAX_COMPLETION_TOKENS = 4096
@@ -41,6 +42,7 @@ class SelfRefineDetector(BaseDetector):
         api_key: str = None,
         base_url: str = None,
         theory: str = "none",
+        attack_notice: bool = False,
     ):
         if theory not in THEORY_PROMPTS:
             raise ValueError(f"Theory '{theory}' not in {list(THEORY_PROMPTS.keys())}")
@@ -53,15 +55,19 @@ class SelfRefineDetector(BaseDetector):
         self.reasoning_effort = reasoning_effort
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
         self.base_url = base_url or os.environ.get("OPENAI_BASE_URL")
+        self.attack_notice = attack_notice
 
         self.proposer = Agent(model_name=model_name, name="SelfRefineProposer",
                               temperature=temperature, sleep_time=sleep_time, reasoning_effort=reasoning_effort)
         # Same system prompt as the LLM-judge baseline.
-        self.proposer.set_meta_prompt(
-            "You are an AI text detection expert. Analyze text carefully and provide accurate assessments."
-        )
+        meta_prompt = "You are an AI text detection expert. Analyze text carefully and provide accurate assessments."
+        if self.attack_notice:
+            meta_prompt = ATTACK_PERTURBATION_NOTICE + meta_prompt
+        self.proposer.set_meta_prompt(meta_prompt)
         self.critic = Agent(model_name=model_name, name="SelfRefineCritic",
                             temperature=temperature, sleep_time=sleep_time, reasoning_effort=reasoning_effort)
+        if self.attack_notice:
+            self.critic.set_meta_prompt(ATTACK_PERTURBATION_NOTICE)
 
     def detect(self, text: str, label: str, output_path: Path = None) -> Dict:
         if not text or not text.strip():
@@ -202,6 +208,7 @@ class SelfRefineDetector(BaseDetector):
                 "temperature": self.temperature,
                 "rounds": self.rounds,
                 "theory": self.theory,
+                "attack_notice": self.attack_notice,
                 "max_samples_per_class": len(data["original"]),
                 "actual_samples": len(results),
             }
@@ -377,6 +384,10 @@ def parse_args():
     parser.add_argument("--api-key", "-k", type=str, default=None, help="OpenAI API key")
     parser.add_argument("--base-url", "-b", type=str, default=None, help="OpenAI API base URL")
     parser.add_argument("--output-dir", "-o", type=str, default="Results")
+    parser.add_argument("--attack-type", type=str, default=None,
+                        help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
+    parser.add_argument("--attack-notice", action="store_true", default=False,
+                        help="Prepend the adversarial-perturbation notice to the detection prompt (for RAID attack datasets)")
     parser.add_argument("--resume-dir", type=str, default=None,
                         help="Existing run directory to resume from")
     return parser.parse_args()
@@ -384,10 +395,11 @@ def parse_args():
 
 def build_output_dir(args) -> Path:
     timestamp = time.strftime("%Y%m%d_%H%M%S")
+    dataset_suffix = f"_{args.attack_type}" if args.attack_type else ""
     return (
         Path(args.output_dir)
         / "self_refine"
-        / args.data_source
+        / f"{args.data_source}{dataset_suffix}"
         / args.model.replace("/", "_")
         / f"T{args.temperature}_r{args.rounds}"
         / args.theory
@@ -426,6 +438,7 @@ def main():
         reasoning_effort=args.reasoning_effort,
         api_key=args.api_key,
         base_url=args.base_url,
+        attack_notice=args.attack_notice,
     )
     result = detector.detect_dataset(
         data=data, data_source=args.data_source,

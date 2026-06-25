@@ -17,6 +17,7 @@ if str(CODE_DIR) not in sys.path:
 from utils.agent import Agent
 from utils.extract_json import extract_json
 from baselines.llm_detector.prompts import THEORY_PROMPTS
+from debate4detect import ATTACK_PERTURBATION_NOTICE
 from dataloader import load_data
 
 MAX_COMPLETION_TOKENS = 4096
@@ -38,6 +39,7 @@ class LLMDetector:
         reasoning_effort: str = None,
         api_key: str = None,
         base_url: str = None,
+        attack_notice: bool = False,
     ):
         if theory not in THEORY_PROMPTS:
             raise ValueError(f"Theory '{theory}' not in {list(THEORY_PROMPTS.keys())}")
@@ -49,6 +51,7 @@ class LLMDetector:
         self.reasoning_effort = reasoning_effort
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
         self.base_url = base_url or os.environ.get("OPENAI_BASE_URL")
+        self.attack_notice = attack_notice
 
         self.agent = Agent(
             model_name=model_name,
@@ -57,9 +60,10 @@ class LLMDetector:
             sleep_time=sleep_time,
             reasoning_effort=reasoning_effort
         )
-        self.agent.set_meta_prompt(
-            "You are an AI text detection expert. Analyze text carefully and provide accurate assessments."
-        )
+        meta_prompt = "You are an AI text detection expert. Analyze text carefully and provide accurate assessments."
+        if self.attack_notice:
+            meta_prompt = ATTACK_PERTURBATION_NOTICE + meta_prompt
+        self.agent.set_meta_prompt(meta_prompt)
 
     def detect(self, text: str, label: str, output_path: Path = None) -> Dict:
         """
@@ -248,6 +252,7 @@ class LLMDetector:
                 "temperature": self.temperature,
                 "theory": self.theory,
                 "reasoning_effort": self.reasoning_effort,
+                "attack_notice": self.attack_notice,
                 "total_samples": len(results)
             }
             _save_summary(output_dir, config, metrics, results)
@@ -521,6 +526,8 @@ def parse_args():
                        help="Base output directory")
     parser.add_argument("--attack-type", type=str, default=None,
                        help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
+    parser.add_argument("--attack-notice", action="store_true", default=False,
+                       help="Prepend the adversarial-perturbation notice to the detection prompt (for RAID attack datasets)")
 
     return parser.parse_args()
 
@@ -568,6 +575,7 @@ def main():
         reasoning_effort=args.reasoning_effort,
         api_key=args.api_key,
         base_url=args.base_url,
+        attack_notice=args.attack_notice,
     )
 
     result = detector.detect_dataset(data, output_dir=output_dir)

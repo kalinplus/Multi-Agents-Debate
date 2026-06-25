@@ -20,7 +20,7 @@ REASONING_EFFORT=""
 THEORY=""
 
 # METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) 
-METHODS=("llm_detector")
+METHODS=("self_refine")
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred" "test_apt" "test_imbd")
 DATASETS=("test_apt" "test_imbd")
 
@@ -47,6 +47,9 @@ DATASETS=("test_apt" "test_imbd")
 RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "synonym" "zero_width_space")
 RAID_ATTACK_SAMPLES=-1
 
+# ATTACK_NOTICE: prepend the adversarial-perturbation notice on RAID attack runs (llm_detector / self_refine), leave emtpy for not using
+ATTACK_NOTICE=1
+
 # RAID attacks
 for method in "${METHODS[@]}"; do
     for attack_type in "${RAID_ATTACK_TYPES[@]}"; do
@@ -59,6 +62,7 @@ for method in "${METHODS[@]}"; do
             -k "$OPENAI_API_KEY" \
             -b "$OPENAI_BASE_URL" \
             --attack-type "$attack_type" \
+            ${ATTACK_NOTICE:+--attack-notice} \
             ${REASONING_EFFORT:+--reasoning-effort "$REASONING_EFFORT"} \
             || echo "[ERROR] $method test_raid_attacks/$attack_type failed, continuing..."
         echo "===== Finished $method on test_raid_attacks/$attack_type ====="

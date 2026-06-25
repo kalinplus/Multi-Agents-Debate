@@ -46,7 +46,7 @@ DATASETS=("test_apt" "test_imbd")
 # done
 
 # "homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space"
-RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "synonym" "zero_width_space")
+RAID_ATTACK_TYPES=("paraphrase" "synonym" "zero_width_space")
 RAID_ATTACK_SAMPLES=-1
 
 # RAID attacks (Audit-SBD)

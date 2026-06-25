@@ -39,6 +39,25 @@ NAME_LIST = [
     "Moderator",
 ]
 
+# Prepended to every audit-SBD meta_prompt when running adversarial-attack
+# datasets (RAID attacks): the attack is applied to BOTH human and AI text, so
+# the artifact carries no human-vs-AI signal. Models otherwise anchor on it.
+ATTACK_PERTURBATION_NOTICE = (
+    "ADVERSARIAL-PERTURBATION NOTICE: Some texts here have been deliberately "
+    "corrupted with surface-level evasion attacks — e.g. homoglyph / look-alike "
+    "character substitution, synonym or word-level swapping, paraphrasing, "
+    "character-level misspelling, case (upper/lower) manipulation, or "
+    "zero-width-space insertion. The SAME attack is applied to human- and "
+    "AI-written text alike, so the mere presence, type, or density of such "
+    "artifacts carries NO information about whether the text is AI-generated; "
+    "treat them as noise, not evidence. (An adversarial \"paraphrase attack\" "
+    "is a surface transformation; it is unrelated to whether the underlying "
+    "prose was itself AI-polished.) Do NOT cite these artifacts as evidence. "
+    "Mentally strip the perturbation layer and judge the underlying prose on "
+    "properties that survive it: meaning, sentence structure, vocabulary, "
+    "fluency, coherence, and stylistic consistency.\n\n"
+)
+
 
 class DebatePlayer(Agent):
     def __init__(self, model_name: str, name: str, temperature: float, openai_api_key: str, sleep_time: float, base_url: str = None, reasoning_effort: str = None) -> None:
@@ -63,7 +82,8 @@ class DetectionDebate:
             audit_sbd_mode: bool = False,
             asym_swap_order: bool = False,
             mod_unified: bool = False,
-            audit_no_defender: bool = False
+            audit_no_defender: bool = False,
+            attack_type: str = None
         ) -> None:
         self.model_name = model_name
         self.temperature = temperature
@@ -80,6 +100,7 @@ class DetectionDebate:
         self.asym_swap_order = asym_swap_order
         self.mod_unified = mod_unified
         self.audit_no_defender = audit_no_defender
+        self.attack_type = attack_type
 
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
@@ -135,6 +156,11 @@ class DetectionDebate:
             prompt_replace("defender_prompt")
             prompt_replace("auditor_meta_prompt")
             prompt_replace("auditor_prompt")
+            if self.attack_type:
+                for key in ("initial_meta_prompt", "challenger_meta_prompt",
+                            "defender_meta_prompt", "auditor_meta_prompt"):
+                    if key in self.save_file and isinstance(self.save_file[key], str):
+                        self.save_file[key] = ATTACK_PERTURBATION_NOTICE + self.save_file[key]
             return
         prompt_replace("player_meta_prompt")
         prompt_replace("moderator_meta_prompt")
@@ -858,7 +884,7 @@ if __name__ == "__main__":
         # NOTE: wrap per-sample init+run so one failure (e.g. transient API error)
         # does not abort the whole dataset; the failed sample is recorded and skipped.
         try:
-            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender)
+            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender, attack_type=args.attack_type)
 
             if args.audit_sbd:
                 debate.run_audit_sbd()
