@@ -44,18 +44,16 @@ NAME_LIST = [
 # the artifact carries no human-vs-AI signal. Models otherwise anchor on it.
 ATTACK_PERTURBATION_NOTICE = (
     "ADVERSARIAL-PERTURBATION NOTICE: Some texts here have been deliberately "
-    "corrupted with surface-level evasion attacks — e.g. homoglyph / look-alike "
-    "character substitution, synonym or word-level swapping, paraphrasing, "
-    "character-level misspelling, case (upper/lower) manipulation, or "
-    "zero-width-space insertion. The SAME attack is applied to human- and "
-    "AI-written text alike, so the mere presence, type, or density of such "
-    "artifacts carries NO information about whether the text is AI-generated; "
-    "treat them as noise, not evidence. (An adversarial \"paraphrase attack\" "
-    "is a surface transformation; it is unrelated to whether the underlying "
-    "prose was itself AI-polished.) Do NOT cite these artifacts as evidence. "
-    "Mentally strip the perturbation layer and judge the underlying prose on "
-    "properties that survive it: meaning, sentence structure, vocabulary, "
-    "fluency, coherence, and stylistic consistency.\n\n"
+    "corrupted with character-level evasion attacks — e.g. homoglyph / "
+    "look-alike character substitution, zero-width-space insertion, "
+    "character-level misspelling, or case (upper/lower) manipulation. "
+    "The SAME attack is applied to human- and AI-written text alike, so the "
+    "mere presence, type, or density of such character artifacts carries NO "
+    "information about whether the text is AI-generated; treat them as noise, "
+    "not evidence. Do NOT cite character-level anomalies as evidence. Mentally "
+    "strip the perturbation layer and judge the underlying prose on properties "
+    "that survive it: meaning, sentence structure, vocabulary, fluency, "
+    "coherence, and stylistic consistency.\n\n"
 )
 
 

@@ -81,8 +81,12 @@ def _threshold_metrics(samples, threshold):
     return _confusion(labels, pred)
 
 
-def _optimal_threshold_metrics(samples):
-    """Acc/P/R/F1 over all candidate thresholds, keep max-F1 (oracle)."""
+def _optimal_threshold_metrics(samples, *, optimize="acc"):
+    """Acc/P/R/F1 over all candidate thresholds, optimized metric.
+
+    Args:
+        optimize: "acc" to maximize accuracy, "f1" to maximize F1.
+    """
     labels = [s["label"] for s in samples]
     scores = [(-np.inf if s.get("score") is None else float(s["score"]))
               for s in samples]
@@ -94,19 +98,21 @@ def _optimal_threshold_metrics(samples):
     for t in finite:
         pred = [POSITIVE if sc >= t else 0 for sc in scores]
         m = _confusion(labels, pred)
-        if best is None or m["f1"] > best["f1"]:
+        key = m["accuracy"] if optimize == "acc" else m["f1"]
+        best_key = best["accuracy"] if best and optimize == "acc" else (best["f1"] if best else None)
+        if best is None or key > best_key:
             best, best_thr = m, t
     return best, best_thr
 
 
-def evaluate_file(raw, threshold):
+def evaluate_file(raw, threshold, *, optimize="acc"):
     """Compute the full metric row for one raw_scores.json payload."""
     samples = raw.get("samples", [])
     n = len(samples)
     n_abstain = sum(1 for s in samples if s.get("score") is None)
 
     auroc, prauc = _score_based(samples)
-    opt, opt_thr = _optimal_threshold_metrics(samples)
+    opt, opt_thr = _optimal_threshold_metrics(samples, optimize=optimize)
     fixed = _threshold_metrics(samples, threshold)
 
     row = {
@@ -148,13 +154,13 @@ def write_csv(rows, path):
         w.writerows(rows)
 
 
-def write_md(rows, path):
+def write_md(rows, path, *, optimize="acc"):
     lines = [
         "# Baseline Comparison Table",
         "",
         "- Positive class = AI; scores normalized to higher-is-more-AI (spec §2).",
         "- `(opt)` columns: per-dataset optimal threshold (oracle upper bound, "
-        "test-set leakage — upper-limit reference only).",
+        f"test-set leakage — upper-limit reference only; optimized for **{optimize}**).",
         "- `F1(fixed)` / `threshold_fixed`: fixed threshold from `thresholds.json`; "
         "`pending` means not yet tuned (deferred).",
         "- AUROC/PR-AUC drop abstentions; Acc/P/R/F1 treat abstention as human.",
@@ -171,7 +177,10 @@ def main():
     ap = argparse.ArgumentParser(description="Collect unified baseline metrics.")
     ap.add_argument("--root", default=str(DEFAULT_ROOT),
                     help="output_baselines root (default: $MAD_OUTPUT_BASELINES)")
+    ap.add_argument("--optimize", default="acc", choices=["acc", "f1"],
+                    help="metric to optimize for threshold selection (default: acc)")
     args = ap.parse_args()
+    optimize = args.optimize
     root = Path(args.root)
 
     thr_path = root / "thresholds.json"
@@ -192,7 +201,7 @@ def main():
         thr = thresholds.get(method)
         if thr is None:
             thr = thresholds.get(path.parent.parent.name)
-        row, opt_thr = evaluate_file(raw, thr)
+        row, opt_thr = evaluate_file(raw, thr, optimize=optimize)
         rows.append(row)
         run = f"{path.parent.parent.name}/{path.parent.name}"
         thr_tag = f" (opt_thr={opt_thr:.4f})" if opt_thr is not None else ""
@@ -207,7 +216,7 @@ def main():
     csv_path = root / "comparison_table.csv"
     md_path = root / "comparison_table.md"
     write_csv(rows, csv_path)
-    write_md(rows, md_path)
+    write_md(rows, md_path, optimize=optimize)
     print(f"\nWrote {csv_path} ({len(rows)} rows)")
     print(f"Wrote {md_path}")
     if rows:

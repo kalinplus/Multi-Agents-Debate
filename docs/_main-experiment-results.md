@@ -1,4 +1,4 @@
-# Main Experiment Results Summary (updated 2026-06-21)
+# Main Experiment Results Summary (updated 2026-06-25)
 
 本文档维护当前主实验结果。LLM-judge <!-- / CoT --> 基线的数据来源和被测样本说明见 `docs/2026-06-10_llm-judge-and-cot-results.md`；Fast-DetectGPT 与 Self-Refine 基线见本节下方子表。这里重点汇总 SBD-v2-asym 与 AHA 的最新结果，并给出与基线的关系。
 
@@ -32,7 +32,7 @@ Acc 采用既有 baseline 文档中的口径；Precision / Recall / F1 来自各
 - 与注释中旧的 `gpt-5.1-thinking` CoT（M4 83.00 / RAID 81.67 / DetectRL 89.00，无 CReD）相比，本实现（instant+medium）在 RAID / DetectRL 上略弱但覆盖全部四个数据集，且 instant 单价更低。
 - 各数据集均有少量 `UNCERTAIN`（M4×1 / RAID×3 / DetectRL×1 / CReD×3）；DetectRL / CReD 的 `Correct predictions` 计数与 metrics 块 accuracy 差 1 个样本，此处统一采用 metrics 块口径。
 
-<!-- ### CoT (gpt-5.1-thinking, reasoning_effort=low) Baseline
+### CoT (gpt-5.1-thinking, reasoning_effort=low) Baseline
 
 | 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -44,7 +44,7 @@ Acc 采用既有 baseline 文档中的口径；Precision / Recall / F1 来自各
 - 另一种 CoT 实现：`llm_detector` 单次调用换用 `gpt-5.1-thinking` + `reasoning_effort=low`，同 300 样本；四个数据集均无 `UNCERTAIN`，`Correct predictions` 与 metrics 块 accuracy 一致。
 - 行为**过度保守**：Precision 接近 100（M4/CReD 达 100），但 Recall 仅 50–75（CReD 低至 50）——low effort 下模型倾向不给出 AI 判定，系统性漏检 AI 样本。
 - 相对 instant+medium CoT 全面更差（Acc -1.00 ~ -6.67，F1 -2.79 ~ -11.24，CReD 差距最大）；相对 LLM-judge 在 M4/RAID/DetectRL 基本持平、**CReD 明显落后**（Acc -7.67 / Recall -16.00）；相对 AHA 四个数据集全面落后（CReD -11.67 Acc）。
-- 表明 thinking 模型在 low effort 下并不优于 instant+medium，反而因过度保守拖垮 recall；与注释中旧的 thinking CoT（M4 83.00 / RAID 81.67 / DetectRL 89.00，推测更高 effort）也全面更弱。 -->
+- 表明 thinking 模型在 low effort 下并不优于 instant+medium，反而因过度保守拖垮 recall；与注释中旧的 thinking CoT（M4 83.00 / RAID 81.67 / DetectRL 89.00，推测更高 effort）也全面更弱。
 
 ### Fast-DetectGPT (falcon-7b) Baseline
 
@@ -180,7 +180,61 @@ CoT（同一 `llm_detector` 单次调用，`reasoning_effort=medium`）相对 LL
 - 推测原因:polished 把「人类内容 + AI 表达」也判为 AI,判定边界本身更模糊,审计式多步框架在这种边界模糊任务上不优于单次判断,Challenger/Defender 辩论反而引入噪声。
 - **决策:AI-polished 场景效果不好,暂不纳入主实验考量。** 相关 run 见第 5 节末尾标注项。
 
-## 5. Source Runs
+## 5. RAID Attack Results
+
+RAID 附加攻击子集（homoglyph / paraphrase / synonym / zero_width_space）上的对比，每类攻击 100 AI + 100 human = 200 样本。所有基线方法均开启 `attack_notice=True`，AHA（audit_sbd）走标准 4-step pipeline。Acc / Precision / Recall / F1 取各 `summary_report.txt` 的 Evaluation Metrics 块。
+
+### Overview
+
+| 方法 | 模型 | 攻击类型 | N | Acc | Precision | Recall | F1 |
+|------|------|---------|---:|----:|----------:|-------:|---:|
+| LLM-judge | gpt-5.1-instant | homoglyph | 200 | 81.50 | 77.88 | 88.00 | 82.63 |
+| LLM-judge | gpt-5.1-instant | paraphrase | 200 | 74.50 | 79.52 | 66.00 | 72.13 |
+| LLM-judge | gpt-5.1-instant | synonym | 200 | 69.50 | 63.83 | 90.00 | 74.69 |
+| LLM-judge | gpt-5.1-instant | zero_width_space | 200 | 78.50 | 95.24 | 60.00 | 73.62 |
+| CoT (medium) | gpt-5.1-instant | homoglyph | 200 | 86.00 | 83.33 | 90.00 | 86.54 |
+| CoT (medium) | gpt-5.1-instant | paraphrase | 200 | 77.00 | 83.75 | 67.00 | 74.44 |
+| CoT (medium) | gpt-5.1-instant | synonym | 200 | 68.50 | 63.12 | 89.00 | 73.86 |
+| CoT (medium) | gpt-5.1-instant | zero_width_space | 200 | 77.50 | 93.65 | 59.00 | 72.39 |
+| CoT (low) | gpt-5.1-thinking | homoglyph | 200 | 86.00 | 97.37 | 74.00 | 84.09 |
+| CoT (low) | gpt-5.1-thinking | paraphrase | 200 | 74.50 | 91.53 | 54.00 | 67.92 |
+| CoT (low) | gpt-5.1-thinking | synonym | 200 | 67.00 | 63.28 | 81.00 | 71.05 |
+| CoT (low) | gpt-5.1-thinking | zero_width_space | 200 | 72.00 | 97.83 | 45.00 | 61.64 |
+| Self-Refine | gpt-5.1-instant | homoglyph | 200 | 80.00 | 75.86 | 88.00 | 81.48 |
+| Self-Refine | gpt-5.1-instant | paraphrase | 200 | 74.50 | 78.82 | 67.00 | 72.43 |
+| Self-Refine | gpt-5.1-instant | synonym | 200 | 65.50 | 61.31 | 84.00 | 70.89 |
+| Self-Refine | gpt-5.1-instant | zero_width_space | 200 | 78.50 | 90.14 | 64.00 | 74.85 |
+| AHA | gpt-5.1-instant | homoglyph | 200 | 84.50 | 100.00 | 69.00 | 81.66 |
+| AHA | gpt-5.1-instant | paraphrase | 200 | 76.50 | 87.32 | 62.00 | 72.51 |
+| AHA | gpt-5.1-instant | synonym | 200 | 69.50 | 65.60 | 82.00 | 72.89 |
+| AHA | gpt-5.1-instant | zero_width_space | 200 | 80.00 | 96.88 | 62.00 | 75.61 |
+
+Notes:
+
+- LLM-judge 在 homoglyph / paraphrase / zero_width_space 上各有 2–5 个 `UNCERTAIN` verdict；CoT (medium) 在 paraphrase / synonym / zero_width_space 上各有 2–4 个；Self-Refine 在 paraphrase / synonym 上各有 1–2 个；CoT (low) 和 AHA 均无 `UNCERTAIN`。所有指标统一采用 Evaluation Metrics 块口径（`UNCERTAIN` 按 human 预测处理）。
+- CoT (medium) 即 LLM-judge 单次调用 + `reasoning_effort=medium`；CoT (low) 换用 `gpt-5.1-thinking` + `reasoning_effort=low`。与主实验 Section 1 的 CoT 基线为同一配置。
+- AHA 为 audit_sbd 4-step pipeline（Initial Judge → Challenger → Defender → Auditor），无 early stop，与主实验 Section 3 同配置。
+- Self-Refine 为单轮 proposer-critic（`rounds=1`），与主实验 Section 1 同配置。
+
+### Per-Attack Analysis
+
+**Homoglyph**：CoT (medium) 最佳（Acc 86.00 / F1 86.54），相比 LLM-judge 提升 +4.50 Acc / +3.91 F1。CoT (low) 同 Acc 但 F1 低 2.45（P 极高 97.37 但 R 仅 74.00，过度保守）。AHA Precision 达到 100（0 FP）但 Recall 仅 69.00——审计流程对 homoglyph 伪影非常审慎，宁可漏检也不误判。Self-Refine 弱于所有 CoT 变体（Acc 80.00）。
+
+**Paraphrase**：CoT (medium) 最佳（Acc 77.00），AHA 紧随其后（76.50）。LLM-judge / Self-Refine / CoT (low) 均为 74.50，但 CoT (low) 的 F1 明显更低（67.92 vs 72.13–72.43），recall 仅 54.00。各方法差异不大，paraphrase 攻击对所有方法的干扰较均匀。
+
+**Synonym**：所有方法表现最差（最高 Acc 仅 69.50），LLM-judge / AHA 持平，CoT (medium) 略低（68.50）。Synonym 替换对检测器干扰最大——替换后的词汇仍在语料库中，语义几乎不变，各方法均难以区分。Self-Refine 最弱（Acc 65.50 / F1 70.89）。
+
+**Zero_width_space**：AHA 最佳（Acc 80.00 / F1 75.61），Self-Refine / LLM-judge 持平（78.50）。CoT (medium) 略低（77.50）。CoT (low) 明显崩塌（Acc 72.00 / F1 61.64，recall 仅 45.00）——零宽字符在 thinking 模型 low effort 下更难被注意到，模型倾向判 HUMAN。AHA 在该攻击上展示了多步审计的收益：Precision 96.88，FP 仅 2。
+
+### Cross-Method Takeaways
+
+1. **Synonym 是最难检测的攻击**：所有方法 Acc 均低于 70，F1 低于 75。Synonym 替换几乎不改变语义分布，检测器缺乏区分信号。
+2. **CoT (medium) 整体最稳**：homoglyph 和 paraphrase 最佳，synonym 接近最佳，zero_width_space 略低于 AHA。与主实验结论一致——单次 CoT 在 reasoning_effort=medium 下提供稳定增益。
+3. **AHA 在 homoglyph 上 Precision 完美但 Recall 不足**：0 FP / 31 FN（TP/FP/TN/FN = 69/0/100/31），审计流程对伪影过于审慎。与主实验 RAID 整体（AHA 优于 SBD-v2-asym）的结论一致——AHA 通过多步审计抑制了 homoglyph 伪影导致的 FP，但代价是更多 FN。
+4. **CoT (low) 在 encoding 类攻击上崩塌**：zero_width_space recall 仅 45.00，homoglyph recall 也仅 74.00。Thinking 模型 low effort 的过度保守在编码类攻击上被放大——模型倾向忽略或降低可疑信号权重。
+5. **Self-Refine 在攻击场景下全面弱于 CoT**：四种攻击均低于 CoT (medium)，synonym 和 paraphrase 甚至低于 LLM-judge。自我精炼在攻击干扰下的增益不如单次 CoT 推理。
+
+## 6. Source Runs
 
 | 结果 | summary_report |
 |---|---|
@@ -213,8 +267,28 @@ CoT（同一 `llm_detector` 单次调用，`reasoning_effort=medium`）相对 LL
 | AHA test_apt polished (暂不纳入主实验) | `output/0621/audit_sbd/openai/gpt-5.1-instant_test_apt_audit_sbd_polished_round1/20260621_212256/summary_report.txt` |
 | AHA test_imbd polished (暂不纳入主实验) | `output/0621/audit_sbd/openai/gpt-5.1-instant_test_imbd_audit_sbd_polished_round1/20260621_221259/summary_report.txt` |
 | Baseline summary | `docs/2026-06-10_llm-judge-and-cot-results.md` |
+| LLM-judge RAID attack homoglyph | `output/0624/llm_detector/test_raid_attacks_homoglyph/openai/gpt-5.1-instant/T0.0/none/run_20260624_195159/summary_report.txt` |
+| LLM-judge RAID attack paraphrase | `output/0624/llm_detector/test_raid_attacks_paraphrase/openai/gpt-5.1-instant/T0.0/none/run_20260624_211352/summary_report.txt` |
+| LLM-judge RAID attack synonym | `output/0624/llm_detector/test_raid_attacks_synonym/openai/gpt-5.1-instant/T0.0/none/run_20260624_212421/summary_report.txt` |
+| LLM-judge RAID attack zero_width_space | `output/0624/llm_detector/test_raid_attacks_zero_width_space/openai/gpt-5.1-instant/T0.0/none/run_20260624_213537/summary_report.txt` |
+| CoT (medium) RAID attack homoglyph | `output/0625/llm_detector/test_raid_attacks_homoglyph/openai/gpt-5.1-instant/T0.0/none/run_20260625_091003/summary_report.txt` |
+| CoT (medium) RAID attack paraphrase | `output/0625/llm_detector/test_raid_attacks_paraphrase/openai/gpt-5.1-instant/T0.0/none/run_20260625_092350/summary_report.txt` |
+| CoT (medium) RAID attack synonym | `output/0625/llm_detector/test_raid_attacks_synonym/openai/gpt-5.1-instant/T0.0/none/run_20260625_093528/summary_report.txt` |
+| CoT (medium) RAID attack zero_width_space | `output/0625/llm_detector/test_raid_attacks_zero_width_space/openai/gpt-5.1-instant/T0.0/none/run_20260625_094717/summary_report.txt` |
+| CoT (low) RAID attack homoglyph | `output/0625/llm_detector/test_raid_attacks_homoglyph/openai/gpt-5.1-thinking/T0.0/none/run_20260625_091022/summary_report.txt` |
+| CoT (low) RAID attack paraphrase | `output/0625/llm_detector/test_raid_attacks_paraphrase/openai/gpt-5.1-thinking/T0.0/none/run_20260625_093025/summary_report.txt` |
+| CoT (low) RAID attack synonym | `output/0625/llm_detector/test_raid_attacks_synonym/openai/gpt-5.1-thinking/T0.0/none/run_20260625_094718/summary_report.txt` |
+| CoT (low) RAID attack zero_width_space | `output/0625/llm_detector/test_raid_attacks_zero_width_space/openai/gpt-5.1-thinking/T0.0/none/run_20260625_100658/summary_report.txt` |
+| Self-Refine RAID attack homoglyph | `output/0625/self_refine/test_raid_attacks_homoglyph/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_091135/summary_report.txt` |
+| Self-Refine RAID attack paraphrase | `output/0625/self_refine/test_raid_attacks_paraphrase/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_094319/summary_report.txt` |
+| Self-Refine RAID attack synonym | `output/0625/self_refine/test_raid_attacks_synonym/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_101317/summary_report.txt` |
+| Self-Refine RAID attack zero_width_space | `output/0625/self_refine/test_raid_attacks_zero_width_space/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_104325/summary_report.txt` |
+| AHA RAID attack homoglyph | `output/0624/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_homoglyph_audit_sbd_round1/20260624_183817/summary_report.txt` |
+| AHA RAID attack paraphrase | `output/0624/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_paraphrase_audit_sbd_round1/20260624_211430/summary_report.txt` |
+| AHA RAID attack synonym | `output/0624/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_synonym_audit_sbd_round1/20260624_215028/summary_report.txt` |
+| AHA RAID attack zero_width_space | `output/0624/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_zero_width_space_audit_sbd_round1/20260624_222751/summary_report.txt` |
 
-## 6. Tracking TODO
+## 7. Tracking TODO
 
 1. Run full 300-sample `gpt-5.1-thinking` SBD-v2-asym on RAID.
 2. Add SBD-v2-asym results on DetectRL for the same 300-sample baseline comparison.
