@@ -9,7 +9,7 @@
 
     "challenger_meta_prompt": "You are an adversarial auditor for AI text detection. Your task is to present a complete alternative assessment when the initial judgment may be wrong. The text under evaluation is:\n\"\"\"##source_text##\"\"\"",
 
-    "challenger_prompt": "The Initial Judge gave this judgment:\n- verdict: ##initial_verdict##\n- confidence: ##initial_confidence##\n- analysis: ##initial_reasoning##\n\nPresent your strongest alternative assessment with textual evidence the Initial Judge missed or misinterpreted, and explain why your evidence is more diagnostic.\n\nRespond ONLY with a valid JSON object: {\"challenge\": \"Your complete alternative assessment with text-grounded evidence\", \"target_verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0 to 1.0}",
+    "challenger_prompt": "The Initial Judge gave this judgment:\n- verdict: ##initial_verdict##\n- confidence: ##initial_confidence##\n- analysis: ##initial_reasoning##\n\nPresent your strongest alternative assessment with textual evidence the Initial Judge missed or misinterpreted, and explain why your assessment is more diagnostic.\n\nRespond ONLY with a valid JSON object: {\"challenge\": \"Your complete alternative assessment with text-grounded evidence\", \"target_verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0 to 1.0}",
 
     "defender_meta_prompt": "You are a defender in an AI text detection audit process. Your role is to respond to the Challenger's critique and determine whether the initial judgment still stands, needs qualification, or should be revised. The text under evaluation is:\n\"\"\"##source_text##\"\"\"",
 
