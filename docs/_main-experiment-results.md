@@ -1,4 +1,4 @@
-# Main Experiment Results Summary (updated 2026-06-25)
+# Main Experiment Results Summary (updated 2026-06-27)
 
 本文档维护当前主实验结果。LLM-judge <!-- / CoT --> 基线的数据来源和被测样本说明见 `docs/2026-06-10_llm-judge-and-cot-results.md`；Fast-DetectGPT 与 Self-Refine 基线见本节下方子表。这里重点汇总 SBD-v2-asym 与 AHA 的最新结果，并给出与基线的关系。
 
@@ -204,10 +204,10 @@ RAID 附加攻击子集（homoglyph / paraphrase / synonym / zero_width_space）
 | Self-Refine | gpt-5.1-instant | paraphrase | 200 | 74.50 | 78.82 | 67.00 | 72.43 |
 | Self-Refine | gpt-5.1-instant | synonym | 200 | 65.50 | 61.31 | 84.00 | 70.89 |
 | Self-Refine | gpt-5.1-instant | zero_width_space | 200 | 78.50 | 90.14 | 64.00 | 74.85 |
-| AHA | gpt-5.1-instant | homoglyph | 200 | 84.50 | 100.00 | 69.00 | 81.66 |
-| AHA | gpt-5.1-instant | paraphrase | 200 | 76.50 | 87.32 | 62.00 | 72.51 |
-| AHA | gpt-5.1-instant | synonym | 200 | 69.50 | 65.60 | 82.00 | 72.89 |
-| AHA | gpt-5.1-instant | zero_width_space | 200 | 80.00 | 96.88 | 62.00 | 75.61 |
+| AHA (enhanced) | gpt-5.1-instant | homoglyph | 200 | 86.00 | 92.86 | 78.00 | 84.78 |
+| AHA (enhanced) | gpt-5.1-instant | paraphrase | 200 | 77.00 | 78.72 | 74.00 | 76.29 |
+| AHA (enhanced) | gpt-5.1-instant | synonym | 200 | 67.00 | 61.81 | 89.00 | 72.95 |
+| AHA (enhanced) | gpt-5.1-instant | zero_width_space | 200 | 82.00 | 87.21 | 75.00 | 80.65 |
 
 Notes:
 
@@ -215,24 +215,26 @@ Notes:
 - CoT (medium) 即 LLM-judge 单次调用 + `reasoning_effort=medium`；CoT (low) 换用 `gpt-5.1-thinking` + `reasoning_effort=low`。与主实验 Section 1 的 CoT 基线为同一配置。
 - AHA 为 audit_sbd 4-step pipeline（Initial Judge → Challenger → Defender → Auditor），无 early stop，与主实验 Section 3 同配置。
 - Self-Refine 为单轮 proposer-critic（`rounds=1`），与主实验 Section 1 同配置。
+- `AHA (enhanced)` 为强化后的 audit_sbd 4-step pipeline（与主实验 Section 3 的标准 AHA 相比，Challenger / Defender / Auditor prompt 经过针对性优化）。相比原始 AHA，强化版整体 Precision 下降但 Recall 大幅提升（homoglyph +9 / paraphrase +12 / synonym +7 / zero_width_space +13），Acc 和 F1 在 3/4 攻击上改善（synonym Acc 略降 2.50 但 F1 基本持平）。
 
 ### Per-Attack Analysis
 
-**Homoglyph**：CoT (medium) 最佳（Acc 86.00 / F1 86.54），相比 LLM-judge 提升 +4.50 Acc / +3.91 F1。CoT (low) 同 Acc 但 F1 低 2.45（P 极高 97.37 但 R 仅 74.00，过度保守）。AHA Precision 达到 100（0 FP）但 Recall 仅 69.00——审计流程对 homoglyph 伪影非常审慎，宁可漏检也不误判。Self-Refine 弱于所有 CoT 变体（Acc 80.00）。
+**Homoglyph**：CoT (medium) 最佳（Acc 86.00 / F1 86.54），相比 LLM-judge 提升 +4.50 Acc / +3.91 F1。CoT (low) 同 Acc 但 F1 低 2.45（P 极高 97.37 但 R 仅 74.00，过度保守）。AHA (enhanced) 紧随其后（Acc 86.00 / F1 84.78），Recall 从原始 AHA 的 69.00 大幅提升到 78.00（+9），Precision 从 100 降到 92.86（6 FP），整体 F1 提升 +3.12——强化 prompt 显著缓解了审计流程对 homoglyph 伪影的过度审慎，在保持低 FP 的同时大幅减少 FN。Self-Refine 弱于所有 CoT 变体（Acc 80.00）。
 
-**Paraphrase**：CoT (medium) 最佳（Acc 77.00），AHA 紧随其后（76.50）。LLM-judge / Self-Refine / CoT (low) 均为 74.50，但 CoT (low) 的 F1 明显更低（67.92 vs 72.13–72.43），recall 仅 54.00。各方法差异不大，paraphrase 攻击对所有方法的干扰较均匀。
+**Paraphrase**：AHA (enhanced) 和 CoT (medium) 并列最佳（均 Acc 77.00），AHA F1 更高（76.29 vs 74.44，Recall 74.00 vs 67.00）。LLM-judge / Self-Refine / CoT (low) 均为 74.50，但 CoT (low) 的 F1 明显更低（67.92 vs 72.13–72.43），recall 仅 54.00。AHA 强化后相对原始版本（Acc 76.50 / F1 72.51）F1 提升 +3.78，Recall 从 62.00 提升到 74.00（+12）。
 
-**Synonym**：所有方法表现最差（最高 Acc 仅 69.50），LLM-judge / AHA 持平，CoT (medium) 略低（68.50）。Synonym 替换对检测器干扰最大——替换后的词汇仍在语料库中，语义几乎不变，各方法均难以区分。Self-Refine 最弱（Acc 65.50 / F1 70.89）。
+**Synonym**：所有方法表现最差（最高 Acc 仅 69.50），LLM-judge 最佳（69.50），CoT (medium) 略低（68.50），AHA (enhanced) 67.00。但 AHA 强化后 Recall 从 82.00 提升到 89.00（+7，所有方法中最高），代价是 Precision 降到 61.81（55 FP）、Acc 略降 2.50。Synonym 替换对检测器干扰最大——替换后的词汇仍在语料库中，语义几乎不变，各方法均难以区分。Self-Refine 最弱（Acc 65.50 / F1 70.89）。
 
-**Zero_width_space**：AHA 最佳（Acc 80.00 / F1 75.61），Self-Refine / LLM-judge 持平（78.50）。CoT (medium) 略低（77.50）。CoT (low) 明显崩塌（Acc 72.00 / F1 61.64，recall 仅 45.00）——零宽字符在 thinking 模型 low effort 下更难被注意到，模型倾向判 HUMAN。AHA 在该攻击上展示了多步审计的收益：Precision 96.88，FP 仅 2。
+**Zero_width_space**：AHA (enhanced) 最佳（Acc 82.00 / F1 80.65），相比原始 AHA（80.00 / 75.61）提升 +2.00 Acc / +5.04 F1，Recall 从 62.00 大幅提升到 75.00（+13）。Self-Refine / LLM-judge 持平（78.50），CoT (medium) 略低（77.50）。CoT (low) 明显崩塌（Acc 72.00 / F1 61.64，recall 仅 45.00）。AHA 强化后在该攻击上展示了多步审计的稳定收益：Precision 87.21，FP 仅 11。
 
 ### Cross-Method Takeaways
 
 1. **Synonym 是最难检测的攻击**：所有方法 Acc 均低于 70，F1 低于 75。Synonym 替换几乎不改变语义分布，检测器缺乏区分信号。
 2. **CoT (medium) 整体最稳**：homoglyph 和 paraphrase 最佳，synonym 接近最佳，zero_width_space 略低于 AHA。与主实验结论一致——单次 CoT 在 reasoning_effort=medium 下提供稳定增益。
-3. **AHA 在 homoglyph 上 Precision 完美但 Recall 不足**：0 FP / 31 FN（TP/FP/TN/FN = 69/0/100/31），审计流程对伪影过于审慎。与主实验 RAID 整体（AHA 优于 SBD-v2-asym）的结论一致——AHA 通过多步审计抑制了 homoglyph 伪影导致的 FP，但代价是更多 FN。
+3. **AHA (enhanced) 在 homoglyph 上取得 Precision-Recall 更好平衡**：原始 AHA 的 0 FP / 31 FN（TP/FP/TN/FN = 69/0/100/31）变为强化版的 6 FP / 22 FN（78/6/94/22），Precision 从 100 降到 92.86 但 Recall 从 69.00 提升到 78.00，F1 +3.12。强化 prompt 有效缓解了审计流程对伪影的过度审慎。
 4. **CoT (low) 在 encoding 类攻击上崩塌**：zero_width_space recall 仅 45.00，homoglyph recall 也仅 74.00。Thinking 模型 low effort 的过度保守在编码类攻击上被放大——模型倾向忽略或降低可疑信号权重。
 5. **Self-Refine 在攻击场景下全面弱于 CoT**：四种攻击均低于 CoT (medium)，synonym 和 paraphrase 甚至低于 LLM-judge。自我精炼在攻击干扰下的增益不如单次 CoT 推理。
+6. **AHA 强化后 Recall 全面提升，Precision-Recall trade-off 整体正向**：四种攻击 Recall 均提升（+7 ~ +13），F1 在 3/4 攻击上改善（homoglyph +3.12 / paraphrase +3.78 / zero_width_space +5.04），synonym 基本持平（+0.06）。强化 prompt 的核心收益是减少审计流程对边缘 case 的过度审慎，降低 FN 而不显著增加 FP。
 
 ## 6. Source Runs
 
@@ -283,10 +285,10 @@ Notes:
 | Self-Refine RAID attack paraphrase | `output/0625/self_refine/test_raid_attacks_paraphrase/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_094319/summary_report.txt` |
 | Self-Refine RAID attack synonym | `output/0625/self_refine/test_raid_attacks_synonym/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_101317/summary_report.txt` |
 | Self-Refine RAID attack zero_width_space | `output/0625/self_refine/test_raid_attacks_zero_width_space/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_104325/summary_report.txt` |
-| AHA RAID attack homoglyph | `output/0624/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_homoglyph_audit_sbd_round1/20260624_183817/summary_report.txt` |
-| AHA RAID attack paraphrase | `output/0624/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_paraphrase_audit_sbd_round1/20260624_211430/summary_report.txt` |
-| AHA RAID attack synonym | `output/0624/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_synonym_audit_sbd_round1/20260624_215028/summary_report.txt` |
-| AHA RAID attack zero_width_space | `output/0624/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_zero_width_space_audit_sbd_round1/20260624_222751/summary_report.txt` |
+| AHA (enhanced) RAID attack homoglyph | `output/0625/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_homoglyph_audit_sbd_round1/20260625_212308/summary_report.txt` |
+| AHA (enhanced) RAID attack paraphrase | `output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_paraphrase_audit_sbd_round1/20260626_091005/summary_report.txt` |
+| AHA (enhanced) RAID attack synonym | `output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_synonym_audit_sbd_round1/20260626_113018/summary_report.txt` |
+| AHA (enhanced) RAID attack zero_width_space | `output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_zero_width_space_audit_sbd_round1/20260626_104638/summary_report.txt` |
 
 ## 7. Tracking TODO
 

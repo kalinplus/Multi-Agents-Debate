@@ -24,7 +24,7 @@ SAMPLE_LABEL=both
 AUDIT_NO_DEFENDER=""
 
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred" "test_apt" "test_imbd")
-DATASETS=("test_raid")
+DATASETS=("test_m4")
 
 for dataset in "${DATASETS[@]}"; do
     echo "===== Running $dataset (Audit-SBD) ====="
