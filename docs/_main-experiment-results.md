@@ -28,7 +28,7 @@ Acc 采用既有 baseline 文档中的口径；Precision / Recall / F1 来自各
 
 - CoT 即同一 `llm_detector` 单次调用，仅把 `reasoning_effort` 从 `none`（LLM-judge）提到 `medium`（模型作答前内部推理），同模型、同 300 样本；Acc / Precision / Recall / F1 均取各 `summary_report.txt` 的 Evaluation Metrics 块，与 LLM-judge 同口径。
 - 相对 LLM-judge：M4 提升最大（Acc +2.66 / F1 +3.23 / Recall +4.00），DetectRL 小幅提升（Acc +0.67 / F1 +0.89），RAID 基本持平（Acc +1.00 / F1 -0.32），**CReD 略降**（Acc -1.00 / Recall -1.33）——medium 推理强度的收益集中在 M4 的 recall，其余数据集不明显。
-- 与 AHA 相比四个数据集全面落后或持平：M4（Acc -3.67）/ RAID（-1.66）/ CReD（-5.00）/ DetectRL（Acc 同为 88.00，F1 -0.09），审计式多步框架相对单次 CoT 仍有稳定增益。
+- 与 AHA 相比四个数据集全面落后或持平：M4（Acc -3.00）/ RAID（-1.66）/ CReD（-5.00）/ DetectRL（Acc 同为 88.00，F1 -0.09），审计式多步框架相对单次 CoT 仍有稳定增益。
 - 与注释中旧的 `gpt-5.1-thinking` CoT（M4 83.00 / RAID 81.67 / DetectRL 89.00，无 CReD）相比，本实现（instant+medium）在 RAID / DetectRL 上略弱但覆盖全部四个数据集，且 instant 单价更低。
 - 各数据集均有少量 `UNCERTAIN`（M4×1 / RAID×3 / DetectRL×1 / CReD×3）；DetectRL / CReD 的 `Correct predictions` 计数与 metrics 块 accuracy 差 1 个样本，此处统一采用 metrics 块口径。
 
@@ -43,7 +43,7 @@ Acc 采用既有 baseline 文档中的口径；Precision / Recall / F1 来自各
 
 - 另一种 CoT 实现：`llm_detector` 单次调用换用 `gpt-5.1-thinking` + `reasoning_effort=low`，同 300 样本；四个数据集均无 `UNCERTAIN`，`Correct predictions` 与 metrics 块 accuracy 一致。
 - 行为**过度保守**：Precision 接近 100（M4/CReD 达 100），但 Recall 仅 50–75（CReD 低至 50）——low effort 下模型倾向不给出 AI 判定，系统性漏检 AI 样本。
-- 相对 instant+medium CoT 全面更差（Acc -1.00 ~ -6.67，F1 -2.79 ~ -11.24，CReD 差距最大）；相对 LLM-judge 在 M4/RAID/DetectRL 基本持平、**CReD 明显落后**（Acc -7.67 / Recall -16.00）；相对 AHA 四个数据集全面落后（CReD -11.67 Acc）。
+- 相对 instant+medium CoT 全面更差（Acc -1.00 ~ -6.67，F1 -2.79 ~ -11.24，CReD 差距最大）；相对 LLM-judge 在 M4/RAID/DetectRL 基本持平、**CReD 明显落后**（Acc -7.67 / Recall -16.00）；相对 AHA 四个数据集全面落后（CReD -11.67 Acc，M4 Acc -6.33）。
 - 表明 thinking 模型在 low effort 下并不优于 instant+medium，反而因过度保守拖垮 recall；与注释中旧的 thinking CoT（M4 83.00 / RAID 81.67 / DetectRL 89.00，推测更高 effort）也全面更弱。
 
 ### Fast-DetectGPT (falcon-7b) Baseline
@@ -70,7 +70,7 @@ Acc 采用既有 baseline 文档中的口径；Precision / Recall / F1 来自各
 - Acc 取各 `summary_report.txt` 的 `Correct predictions` 口径；Precision / Recall / F1 取 `metrics.json`。
 - CReD 出现 2 个 `UNCERTAIN` verdict（按 human 预测计）；严格正确计数 223/300，对应上表 Acc 74.33。若按 `metrics.json` 把 abstention 计为 human 预测，Acc 为 74.67。
 - 与 LLM-judge 相比涨跌互现：M4（+2.00 / +2.08）、RAID（+2.33 / +1.58）小幅领先，DetectRL（-3.00 / -3.52）落后；**CReD 明显崩塌**（Acc -8.34 / Recall 仅 55.33，远低于 LLM-judge 的 66.00），refine 把更多 AI 样本推向 `UNCERTAIN` 拖垮 recall。
-- 与 AHA 相比四个数据集全面落后（AHA：M4 87.00 / RAID 81.33 / DetectRL 88.00 / CReD 86.67），CReD 差距最大（-12.34 Acc）。
+- 与 AHA 相比四个数据集全面落后（AHA：M4 86.33 / RAID 81.33 / DetectRL 88.00 / CReD 86.67），CReD 差距最大（-12.34 Acc）。
 
 ## 2. SBD-v2-asym Main Results
 
@@ -90,7 +90,7 @@ Notes:
 
 | 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN | 备注 |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|
-| AHA | gpt-5.1-instant | M4 | 300 | 87.00 | 96.64 | 76.67 | 85.50 | 115/4/146/35 | round1, 无异常 verdict |
+| AHA | gpt-5.1-instant | M4 | 300 | 86.33 | 92.25 | 79.33 | 85.30 | 119/10/140/31 | round1, 无异常 verdict |
 | AHA | gpt-5.1-instant | RAID | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 110/16/134/40 | ai114 refusal 计为 TP |
 | AHA | gpt-5.1-instant | DetectRL | 300 | 88.00 | 91.91 | 83.33 | 87.41 | 125/11/139/25 | round1, 无异常 verdict |
 | AHA | gpt-5.1-instant | CReD | 300 | 86.67 | 97.41 | 75.33 | 84.96 | 113/3/147/37 | round1, 无异常 verdict |
@@ -98,7 +98,7 @@ Notes:
 Notes:
 
 - `AHA` 每个样本走 Initial Judge → Challenger → Defender → Auditor 单轮审计循环，无 early stop，最终由 Auditor 决定是否接受初始判断。
-- M4 结果优于 SBD-v2-asym instant（Acc 82.33 / F1 79.85）<!-- 和 CoT 基线（Acc 83.00 / F1 80.31）-->；RAID 结果也反超 SBD-v2-asym instant（Acc 75.67 / F1 74.74）<!-- ，接近 CoT 基线（Acc 81.67 / F1 78.60）-->。
+- M4 结果优于 SBD-v2-asym instant（Acc 82.33 / F1 79.85）<!-- 和 CoT 基线（Acc 83.00 / F1 80.31）-->；RAID 结果也反超 SBD-v2-asym instant（Acc 75.67 / F1 74.74）<!-- ，接近 CoT 基线（Acc 81.67 / F1 78.60）-->。M4 新 run（0627）Acc 86.33，相比旧 run（0617）Acc 87.00 略降 0.67。
 - RAID 的 `ai114`（true=ai）在 Initial Judge 阶段 refusal 得到 `UNDETERMINABLE`，经人工复核计为正确的 AI 判定（TP）；故主表与下文 Defender 消融的 RAID with-Defender 行均已含该修正（Acc 81.33 / F1 79.71），原始 per-sample JSON 未改动。
 - DetectRL 结果由 human run（150）与 ai 部分中断后重跑的 ai-only run（150）合并得到；已核对两轮 `source_text` 同序，合并后 300 样本指标由各 `samples/*.json` 重新计算。
 
@@ -108,12 +108,12 @@ Notes:
 
 | 数据集 | 配置 | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| M4 | AHA (with Defender) | 300 | 87.00 | 96.64 | 76.67 | 85.50 | 115/4/146/35 |
+| M4 | AHA (with Defender) | 300 | 86.33 | 92.25 | 79.33 | 85.30 | 119/10/140/31 |
 | M4 | AHA (no Defender) | 300 | 84.67 | 97.27 | 71.33 | 82.31 | 107/3/147/43 |
 | RAID | AHA (with Defender) | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 110/16/134/40 |
 | RAID | AHA (no Defender) | 300 | 82.33 | 90.76 | 72.00 | 80.30 | 108/11/139/42 |
 
-**M4**：去掉 Defender 后 Acc -2.33 / F1 -3.19，**损失集中在 Recall（-5.34）**：FN 从 35 升到 43，即约 8 个真 AI 样本在缺少 Defender 反驳时被 Challenger 翻成 HUMAN；Precision 基本不变（FP 4→3）。这验证了在 M4 上 Defender 的反向辩论是必要的——没有它，Auditor（当前 prompt 是 Challenger-centric）更容易被 Challenger 说服、把 AI 初判翻成 HUMAN，导致 recall 下降。
+**M4**：去掉 Defender 后 Acc -1.66 / F1 -2.99，**损失集中在 Recall（-8.00）**：FN 从 31 升到 43，即约 12 个真 AI 样本在缺少 Defender 反驳时被 Challenger 翻成 HUMAN；同时 Precision 反升（92.25 → 97.27，FP 10→3），说明去掉 Defender 对少数 Initial Judge 误判为 AI 的真 Human 样本反而是"纠错"。但 FN 的大幅增加远大于 FP 的减少，整体 Acc 和 F1 均下降。这验证了在 M4 上 Defender 的反向辩论是必要的——没有它，Auditor（当前 prompt 是 Challenger-centric）更容易被 Challenger 说服、把正确的 AI 初判翻成 HUMAN，导致 recall 严重下降。
 
 **RAID（方向与 M4 相反）**：去掉 Defender 后 Acc +1.00 / F1 +0.59，**收益集中在 Precision（+3.46）**：FP 从 16 降到 11，TN 对称升 5（134→139），Recall 几乎不变（73.33→72.00，TP 110→108）。即约 5 个真 human 样本在有 Defender 时被翻成 AI，去掉 Defender 后被纠正回 HUMAN。这与 RAID human 样本中的 homoglyph / 编码伪影有关：这些伪影更容易让 Initial Judge 误判为 AI，Defender 随后 defending 这个（错误的）AI 初判，反而锁死 FP；没有 Defender 时 Challenger 的 HUMAN 立场阻力更小，Auditor 更容易把误判纠正回来。因此 **Defender 的作用是数据集相关的**：在 Initial Judge 较可靠的 M4 上，它主要保护正确的 AI 初判、提升 recall；在 Initial Judge 更易出错的 RAID 上，它反而放大了初始误判。
 
@@ -123,7 +123,7 @@ Notes:
 
 ### M4: AHA 反超基线
 
-AHA on M4 达到 Acc 87.00 / F1 85.50，同时超过 SBD-v2-asym（Acc 82.33 / F1 79.85）<!-- 和 CoT 基线（Acc 83.00 / F1 80.31）-->。其 Precision 96.64 很高，Recall 76.67 也比 SBD-v2-asym 的 70.00 有提升。这表明把辩论框架重新定位为“审计初始假设”在 M4 上取得了稳定收益。
+AHA on M4 达到 Acc 86.33 / F1 85.30，同时超过 SBD-v2-asym（Acc 82.33 / F1 79.85）<!-- 和 CoT 基线（Acc 83.00 / F1 80.31）-->。其 Precision 92.25 很高，Recall 79.33 也比 SBD-v2-asym 的 70.00 有提升。这表明把辩论框架重新定位为”审计初始假设”在 M4 上取得了稳定收益。
 
 ### RAID: AHA 回到基线水平
 
@@ -155,11 +155,11 @@ AHA on DetectRL 达到 Acc 88.00 / F1 87.41（TP/FP/TN/FN = 125/11/139/25），�
 
 ### Self-Refine 基线：涨跌互现，CReD 崩塌
 
-Self-Refine（`rounds=1`，同 gpt-5.1-instant）相对 LLM-judge 在 M4（Acc 82.67 / F1 80.60，+2.08）和 RAID（Acc 81.00 / F1 79.72，+1.58）小幅领先，DetectRL 落后（Acc 84.33 / F1 82.91，-3.52），**CReD 明显崩塌**（Acc 74.33 / Recall 55.33 / F1 68.60，远低于 LLM-judge 的 82.67 / 66.00 / 79.20）——迭代 refine 把更多 AI 样本推向 `UNCERTAIN`，recall 被拖垮。整体上单轮 refine 相对单次 LLM-judge 没有稳定收益，且四个数据集全面落后于 AHA（CReD 差距最大 -12.34 Acc），说明辩论式审计比自我精炼带来更稳定的增益。
+Self-Refine（`rounds=1`，同 gpt-5.1-instant）相对 LLM-judge 在 M4（Acc 82.67 / F1 80.60，+2.08）和 RAID（Acc 81.00 / F1 79.72，+1.58）小幅领先，DetectRL 落后（Acc 84.33 / F1 82.91，-3.52），**CReD 明显崩塌**（Acc 74.33 / Recall 55.33 / F1 68.60，远低于 LLM-judge 的 82.67 / 66.00 / 79.20）——迭代 refine 把更多 AI 样本推向 `UNCERTAIN`，recall 被拖垮。整体上单轮 refine 相对单次 LLM-judge 没有稳定收益，且四个数据集全面落后于 AHA（CReD 差距最大 -12.34 Acc，M4 -3.66 Acc），说明辩论式审计比自我精炼带来更稳定的增益。
 
 ### CoT 基线（instant + medium）：收益集中在 M4，整体弱于 AHA
 
-CoT（同一 `llm_detector` 单次调用，`reasoning_effort=medium`）相对 LLM-judge（`none`）只在 M4 上有明显提升（Acc 80.67 → 83.33 / F1 78.52 → 81.75 / Recall +4.00），DetectRL 小幅提升，RAID 持平，CReD 略降（Acc -1.00）。说明把 reasoning effort 从 none 调到 medium 对单次检测的增益偏弱且数据集相关。与 AHA 相比四个数据集全面落后或持平（DetectRL Acc 同为 88.00），审计式多步框架相对单次 CoT 仍有稳定增益。
+CoT（同一 `llm_detector` 单次调用，`reasoning_effort=medium`）相对 LLM-judge（`none`）只在 M4 上有明显提升（Acc 80.67 → 83.33 / F1 78.52 → 81.75 / Recall +4.00），DetectRL 小幅提升，RAID 持平，CReD 略降（Acc -1.00）。说明把 reasoning effort 从 none 调到 medium 对单次检测的增益偏弱且数据集相关。与 AHA 相比四个数据集全面落后或持平（M4 Acc 83.33 vs 86.33 / DetectRL Acc 同为 88.00），审计式多步框架相对单次 CoT 仍有稳定增益。
 
 ### CoT 基线（thinking + low）：过度保守，recall 崩塌
 
@@ -242,7 +242,7 @@ Notes:
 |---|---|
 | Fast-DetectGPT M4 falcon-7b | `output/0603/fast/test_m4_falcon-7b/20260603_115409/fast_summary.json` |
 | Fast-DetectGPT RAID falcon-7b | `output/0603/fast/test_raid_falcon-7b/20260603_120057/fast_summary.json` |
-| AHA M4 instant full | `output/0617/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_round1/20260617_094115/summary_report.txt` |
+| AHA M4 instant full | `output/0627/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_round1/20260627_091914/summary_report.txt` |
 | AHA RAID instant full | `output/0617/audit_sbd/openai/gpt-5.1-instant_test_raid_audit_sbd_round1/20260617_103803/summary_report.txt` |
 | SBD M4 instant full | `output/0615/sbd_v2_asym/openai/gpt-5.1-instant_test_m4_sbd_v2_asym_round3/20260615_224428/summary_report.txt` |
 | SBD RAID instant full | `output/0616/sbd_v2_asym/openai/gpt-5.1-instant_test_raid_sbd_v2_asym_round3/20260616_014527/summary_report.txt` |
