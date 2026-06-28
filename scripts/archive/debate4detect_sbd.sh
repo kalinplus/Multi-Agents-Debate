@@ -9,7 +9,7 @@ set -a; . "$MAD_PATH/.env"; set +a
 # MAX_SAMPLES: -1 for all, or a positive number
 MAX_SAMPLES=1
 
-# MODEL: gpt-5.1 / deepseek-v4-flash / deepseek-v4-pro
+# MODEL: gpt-5.1 / openai/gpt-5-mini / deepseek-v4-flash / deepseek-v4-pro
 MODEL=openai/gpt-5.1-instant
 
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)

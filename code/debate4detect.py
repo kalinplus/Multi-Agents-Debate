@@ -49,11 +49,11 @@ ATTACK_PERTURBATION_NOTICE = (
     "character-level misspelling, or case (upper/lower) manipulation. "
     "The SAME attack is applied to human- and AI-written text alike, so the "
     "mere presence, type, or density of such character artifacts carries NO "
-    "information about whether the text is AI-generated; treat them as noise, "
-    "not evidence. Do NOT cite character-level anomalies as evidence. Mentally "
+    "information about whether the text is AI-generated. Do NOT cite "
+    "character-level anomalies as evidence, treat them as noise. Mentally "
     "strip the perturbation layer and judge the underlying prose on properties "
     "that survive it: meaning, sentence structure, vocabulary, fluency, "
-    "coherence, and stylistic consistency.\n\n"
+    "coherence, stylistic consistency and so on.\n\n"
 )
 
 
@@ -81,9 +81,13 @@ class DetectionDebate:
             asym_swap_order: bool = False,
             mod_unified: bool = False,
             audit_no_defender: bool = False,
-            attack_type: str = None
+            attack_type: str = None,
+            judge_model_name: str = None,
+            auditor_model_name: str = None
         ) -> None:
         self.model_name = model_name
+        self.judge_model_name = judge_model_name or model_name
+        self.auditor_model_name = auditor_model_name or model_name
         self.temperature = temperature
         self.num_players = num_players
         self.openai_api_key = openai_api_key
@@ -222,9 +226,15 @@ class DetectionDebate:
         """Create audit-SBD agents without starting the pipeline."""
         names = ["Initial Judge", "Challenger", "Auditor"] if self.audit_no_defender \
             else ["Initial Judge", "Challenger", "Defender", "Auditor"]
+        role_models = {
+            "Initial Judge": self.judge_model_name,
+            "Challenger":    self.model_name,
+            "Defender":      self.model_name,
+            "Auditor":       self.auditor_model_name,
+        }
         self.players = [
             DebatePlayer(
-                model_name=self.model_name,
+                model_name=role_models[name],
                 name=name,
                 temperature=self.temperature,
                 openai_api_key=self.openai_api_key,
@@ -771,6 +781,8 @@ def parse_args():
     parser.add_argument("--attack-type", type=str, default=None, help="Attack type for raid_attacks dataset (e.g. homoglyph, paraphrase)")
     parser.add_argument("--mod-unified", action="store_true", default=False, help="Unified moderator: returns verdict directly when sufficient (no Judge)")
     parser.add_argument("--audit-no-defender", action="store_true", default=False, help="Audit-SBD ablation: skip Defender stage (Initial Judge -> Challenger -> Auditor)")
+    parser.add_argument("--judge-model", type=str, default=None, help="Model for Initial Judge in Audit-SBD (default: same as --model-name)")
+    parser.add_argument("--auditor-model", type=str, default=None, help="Model for Auditor in Audit-SBD (default: same as --model-name)")
     parser.add_argument("--theory", type=str, default="none",
                         choices=["none", "polished"],
                         help="Detection prompt variant (currently only audit-sbd honors 'polished')")
@@ -844,7 +856,16 @@ if __name__ == "__main__":
     attack_suffix = f"_{args.attack_type}" if args.attack_type else ""
     label_suffix = "" if args.sample_label == "both" else f"_{args.sample_label}-only"
     theory_suffix = f"_{args.theory}" if (args.audit_sbd and args.theory != "none") else ""
-    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}{theory_suffix}_round{round_value}{label_suffix}"
+    role_suffix = ""
+    if args.audit_sbd:
+        role_parts = []
+        if args.judge_model:
+            role_parts.append(f"j={args.judge_model}")
+        if args.auditor_model:
+            role_parts.append(f"a={args.auditor_model}")
+        if role_parts:
+            role_suffix = "_" + "_".join(role_parts)
+    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}{theory_suffix}{role_suffix}_round{round_value}{label_suffix}"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     save_file_dir = os.path.join(args.output_root, method_name, param_dir, timestamp)
     os.makedirs(save_file_dir, exist_ok=True)
@@ -854,6 +875,9 @@ if __name__ == "__main__":
     run_config = dict(config)
     for key in ('source_text', 'true_label', 'base_verdict'):
         run_config.pop(key, None)
+    run_config['model_name'] = args.model_name
+    run_config['judge_model_name'] = args.judge_model
+    run_config['auditor_model_name'] = args.auditor_model
     run_config_path = os.path.join(save_file_dir, "run_config.json")
     with open(run_config_path, 'w') as f:
         json.dump(run_config, f, ensure_ascii=False, indent=4)
@@ -882,7 +906,7 @@ if __name__ == "__main__":
         # NOTE: wrap per-sample init+run so one failure (e.g. transient API error)
         # does not abort the whole dataset; the failed sample is recorded and skipped.
         try:
-            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender, attack_type=args.attack_type)
+            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender, attack_type=args.attack_type, judge_model_name=args.judge_model, auditor_model_name=args.auditor_model)
 
             if args.audit_sbd:
                 debate.run_audit_sbd()

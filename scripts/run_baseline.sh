@@ -6,7 +6,7 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 
 set -a; . "$MAD_PATH/.env"; set +a
 
-# MODEL: all CoT variants below run on openai/gpt-5.1-instant (no model switch)
+# MODEL: all CoT variants below run on openai/gpt-5.1-instant / openai/gpt-5-mini (no model switch)
 # or openai/gpt-5.1-thinking, accept "low"/"medium"/"high" reasoning effort (CoT-A)
 MODEL=openai/gpt-5.1-instant
 

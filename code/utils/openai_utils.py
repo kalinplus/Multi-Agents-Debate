@@ -16,6 +16,11 @@ model2max_context = {
     "openai/gpt-5.1-instant": 128000,
     "openai/gpt-5.1-thinking": 128000,
     "openai/gpt-5.2": 128000,
+    "openai/gpt-5-mini": 400000,
+    "openai/gpt-5.4": 400000,
+    "openai/gpt-4.1": 400000,
+    "openai/gpt-4.1-mini": 400000,
+    "anthropic/claude-sonnet-4.5": 400000,
     "deepseek-v4-flash": 393216,
     "deepseek-v4-pro": 393216,
 }

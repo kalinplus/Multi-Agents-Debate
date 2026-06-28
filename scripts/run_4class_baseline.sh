@@ -9,7 +9,7 @@ set -a; . "$MAD_PATH/.env"; set +a
 # 4-class detection on HART (classify each text into level0-3).
 # Only "llm_detector" supports --theory 4class; do NOT add "self_refine".
 
-# MODEL: openai/gpt-5.1-instant (no model switch)
+# MODEL: openai/gpt-5.1-instant / openai/gpt-5-mini (no model switch)
 # or openai/gpt-5.1-thinking, accept "medium" reasoning effort (CoT-A)
 MODEL=openai/gpt-5.1-instant
 
