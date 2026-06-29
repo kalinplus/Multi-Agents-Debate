@@ -21,6 +21,7 @@ import os
 import sys
 import json
 import argparse
+import re
 from dotenv import load_dotenv
 from langcodes import Language
 from datetime import datetime
@@ -400,6 +401,8 @@ class DetectionDebate:
         self.save_file["initial_verdict"] = result.get("verdict", "")
         self.save_file["initial_confidence"] = result.get("confidence", 0.0)
         initial_analysis = result.get("analysis", result.get("reasoning", ""))
+        if isinstance(initial_analysis, list):
+            initial_analysis = " | ".join(str(x) for x in initial_analysis)
         self.save_file["initial_reasoning"] = initial_analysis
         result["analysis"] = initial_analysis
         return result
@@ -789,8 +792,30 @@ def parse_args():
     parser.add_argument("--sample-label", type=str, default="both",
                         choices=["human", "ai", "both"],
                         help="Run only human samples, only ai samples, or both")
+    parser.add_argument("--sample-ids", type=str, default=None,
+                        help="Comma/space-separated subset to run, e.g. 'ai1,ai26,human3'. "
+                             "Each id is <label><orig-index>, matching the numeric suffix of the "
+                             "full-run output file. When set it OVERRIDES --max-samples (forces a "
+                             "full load so the ids exist) and --sample-label (runs exactly the "
+                             "listed ids regardless of label).")
 
     return parser.parse_args()
+
+
+def parse_sample_ids(raw):
+    """Parse 'ai1, ai26,human3' -> set of (label, idx); None when not provided."""
+    if not raw:
+        return None
+    wanted = set()
+    for tok in re.split(r"[,\s]+", raw.strip()):
+        if not tok:
+            continue
+        m = re.match(r"^(human|ai)(\d+)$", tok)
+        if not m:
+            print(f"[WARN] ignoring malformed --sample-ids token: {tok!r}")
+            continue
+        wanted.add((m.group(1), int(m.group(2))))
+    return wanted or None
 
 
 if __name__ == "__main__":
@@ -818,19 +843,34 @@ if __name__ == "__main__":
     config = json.load(open(f"{MAD_path}/code/utils/{config_name}", "r"))
     print(f"Using config: {config_name}")
 
+    # --sample-ids (if set) overrides both --max-samples and --sample-label:
+    #   - force a full load (max_samples=-1) so the requested ids are present;
+    #   - ignore --sample-label so any listed id runs regardless of its label.
+    load_max = -1 if args.sample_ids else args.max_samples
     loader = DataLoader(args.data_source)
-    data, n_samples = loader.load(max_samples=args.max_samples, attack_type=args.attack_type)
+    data, n_samples = loader.load(max_samples=load_max, attack_type=args.attack_type)
 
-    all_texts = []
-    all_labels = []
-    if args.sample_label in ("both", "human"):
-        for text in data["original"]:
+    # orig_idx is the position within that label's data list, i.e. the numeric suffix
+    # of the full-run output file (e.g. ai104), so subset runs line up 1:1 with full runs.
+    wanted = parse_sample_ids(args.sample_ids)
+    all_texts, all_labels, all_ids = [], [], []
+    for label, key in (("human", "original"), ("ai", "sampled")):
+        if wanted is None and args.sample_label not in ("both", label):
+            continue
+        for orig_idx, text in enumerate(data[key]):
+            if wanted is not None and (label, orig_idx) not in wanted:
+                continue
             all_texts.append(text)
-            all_labels.append("human")
-    if args.sample_label in ("both", "ai"):
-        for text in data["sampled"]:
-            all_texts.append(text)
-            all_labels.append("ai")
+            all_labels.append(label)
+            all_ids.append(orig_idx)
+
+    # warn about ids absent from the loaded data (e.g. out-of-range index)
+    if wanted is not None:
+        matched = set(zip(all_labels, all_ids))
+        missing = sorted(wanted - matched)
+        if missing:
+            print("[WARN] --sample-ids not found (skipped): "
+                  + ", ".join(f"{lbl}{i}" for lbl, i in missing))
 
     # build output path: <output_root>/<method>/<model>_<dataset>_round<N>/YYYYMMDD_HHMMSS/
     if args.audit_sbd:
@@ -888,11 +928,10 @@ if __name__ == "__main__":
 
     correct = 0
     total = 0
-    label_counters = {"human": 0, "ai": 0}
     verdict_counts = {"HUMAN_WRITTEN": 0, "AI_GENERATED": 0, "": 0}
     all_preds = []
 
-    for id, (text, label) in enumerate(tqdm(zip(all_texts, all_labels), total=len(all_texts))):
+    for id, (text, label, orig_idx) in enumerate(tqdm(zip(all_texts, all_labels, all_ids), total=len(all_texts))):
         # construct prompt for this sample
         sample_config = dict(config)
         sample_config['source_text'] = text
@@ -921,22 +960,18 @@ if __name__ == "__main__":
         except Exception as e:
             import traceback
             tb = traceback.format_exc()
-            print(f"[ERROR] sample id={id} (label={label}) failed, skipping:\n{tb}")
-            err_idx = label_counters[label]
-            err_path = os.path.join(samples_dir, f"{label}{err_idx}.json")
+            print(f"[ERROR] sample {label}{orig_idx} (batch id={id}) failed, skipping:\n{tb}")
+            err_path = os.path.join(samples_dir, f"{label}{orig_idx}.json")
             with open(err_path, 'w') as ef:
                 json.dump({'source_text': text, 'true_label': label, 'verdict': '', 'success': False, 'error': str(e), 'traceback': tb}, ef, ensure_ascii=False, indent=4)
-            label_counters[label] += 1
             verdict_counts[''] = verdict_counts.get('', 0) + 1
             all_preds.append('')
             total += 1
             continue
 
         # save debate result to json file
-        idx = label_counters[label]
-        save_path = os.path.join(samples_dir, f"{label}{idx}.json")
+        save_path = os.path.join(samples_dir, f"{label}{orig_idx}.json")
         debate.save_file_to_json(save_path)
-        label_counters[label] += 1
 
         # collect verdict and compute running accuracy
         verdict = debate.save_file.get('verdict', '')

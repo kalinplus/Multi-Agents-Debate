@@ -1,4 +1,4 @@
-# Main Experiment Results Summary (updated 2026-06-27)
+# Main Experiment Results Summary (updated 2026-06-28)
 
 本文档维护当前主实验结果。LLM-judge <!-- / CoT --> 基线的数据来源和被测样本说明见 `docs/2026-06-10_llm-judge-and-cot-results.md`；Fast-DetectGPT 与 Self-Refine 基线见本节下方子表。这里重点汇总 SBD-v2-asym 与 AHA 的最新结果，并给出与基线的关系。
 
@@ -118,6 +118,30 @@ Notes:
 **RAID（方向与 M4 相反）**：去掉 Defender 后 Acc +1.00 / F1 +0.59，**收益集中在 Precision（+3.46）**：FP 从 16 降到 11，TN 对称升 5（134→139），Recall 几乎不变（73.33→72.00，TP 110→108）。即约 5 个真 human 样本在有 Defender 时被翻成 AI，去掉 Defender 后被纠正回 HUMAN。这与 RAID human 样本中的 homoglyph / 编码伪影有关：这些伪影更容易让 Initial Judge 误判为 AI，Defender 随后 defending 这个（错误的）AI 初判，反而锁死 FP；没有 Defender 时 Challenger 的 HUMAN 立场阻力更小，Auditor 更容易把误判纠正回来。因此 **Defender 的作用是数据集相关的**：在 Initial Judge 较可靠的 M4 上，它主要保护正确的 AI 初判、提升 recall；在 Initial Judge 更易出错的 RAID 上，它反而放大了初始误判。
 
 注意：RAID 上 no-Defender 在 Acc / Precision / F1 上同时反超 with-Defender，与 M4 的结论冲突，单独讲 Defender 的「必要性」站不住，因此**暂定不纳入主表 / 论文正文**，仅作为消融分析保留。此外现有 `auditor_prompt` 并未显式利用 Defender 的 `qualified` / `revised_verdict`（见 Tracking TODO），重调 prompt 后该消融结论可能改变。
+
+### Initial Judge & Role-Model Ablation
+
+固定 M4 / 300 samples、Auditor = gpt-5.1-instant，仅替换 Initial Judge 模型（Challenger / Defender / Auditor 仍为 gpt-5.1-instant）：
+
+| Initial Judge | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN |
+|---|---:|---:|---:|---:|---:|---|
+| gpt-5.1-instant (default) | 300 | 86.33 | 92.25 | 79.33 | 85.30 | 119/10/140/31 |
+| gpt-5.4 | 300 | 86.33 | 95.04 | 76.67 | 84.87 | 115/6/144/35 |
+| anthropic/claude-sonnet-4.5 | 300 | 85.67 | 94.21 | 76.00 | 84.13 | 114/7/143/36 |
+| gpt-4.1-mini | 300 | 80.00 | 85.71 | 72.00 | 78.26 | 108/18/132/42 |
+
+再把所有角色一起替换（Judge + Challenger + Defender + Auditor 同模型），对比「只换 Judge」与「全角色换」（同为 gpt-4.1-mini）：
+
+| 配置 | Judge | Challenger/Defender/Auditor | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| AHA default | gpt-5.1-instant | gpt-5.1-instant | 300 | 86.33 | 92.25 | 79.33 | 85.30 | 119/10/140/31 |
+| judge-only swap | gpt-4.1-mini | gpt-5.1-instant | 300 | 80.00 | 85.71 | 72.00 | 78.26 | 108/18/132/42 |
+| full swap | gpt-4.1-mini | gpt-4.1-mini | 300 | 71.00 | 83.16 | 52.67 | 64.49 | 79/16/134/71 |
+
+- **Initial Judge 存在强度阈值**：gpt-5.4 / gpt-5.1-instant / claude-sonnet-4.5 三个强模型作 Judge 时 Acc 集中在 85.67–86.33、F1 84.13–85.30，差距很小；降到 gpt-4.1-mini 明显塌方（Acc 80.00 / F1 78.26，FP 18、FN 42）。即 Judge 强度跨过 gpt-5.1-instant 这档后收益递减，但弱到 mini 会显著拖累。
+- **claude-sonnet-4.5 作 Judge 与默认基本持平**（Acc 85.67 vs 86.33）。注：该 run 原 300 样本有 12 个 empty——Claude 把 prompt 里 `"analysis": "List 2-3 ..."` 的 "List" 字面输出成 JSON 数组，下游 `.replace()` 拿到 list 崩溃（Challenger 阶段抛 `TypeError`，未走到 Auditor）。已修 prompt 措辞（`List` → `Briefly describe`）+ analysis list 归一化后重跑这 12 个并合并（见 run 目录 provenance），此处为修复后口径。
+- **强 Judge 提 Precision 不提 Recall**：gpt-5.4 作 Judge 时 FP 仅 6（Precision 95.04，全场最低误报），但 Recall 76.67 略低于默认 79.33——更强的初判更保守，少误报但漏判略多。
+- **全角色换 vs 只换 Judge（同 gpt-4.1-mini）**：只换 Judge（Auditor 仍 gpt-5.1-instant）Acc 80.00，全角色换 Acc 崩到 71.00，差 9pt；Recall 从 72.00 掉到 52.67（FN 42 → 71）。说明审计框架的收益主要来自「强模型做最终裁决」——弱 Auditor 无法纠正 Challenger / Defender 的错误，强 Auditor 能救回相当一部分弱 Judge 的初判错误。换言之，**Auditor 的模型强度至少与 Judge 同等重要**。
 
 ## 4. Current Takeaways
 

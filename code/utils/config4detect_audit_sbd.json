@@ -5,7 +5,7 @@
 
     "initial_meta_prompt": "You are an expert AI text detector. Your task is to judge whether a text is AI-generated or human-written using careful, text-grounded analysis. Consider both stylistic evidence and alternative explanations for visible artifacts. The text under evaluation is:\n\"\"\"##source_text##\"\"\"",
 
-    "initial_prompt": "Analyze the following text and determine whether it is AI-generated or human-written.\n\nText:\n\"\"\"##source_text##\"\"\"\n\nRespond ONLY with a valid JSON object: {\"verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0 to 1.0, \"analysis\": \"List 2-3 specific textual features as evidence and explain your analysis about the text\"}",
+    "initial_prompt": "Analyze the following text and determine whether it is AI-generated or human-written.\n\nText:\n\"\"\"##source_text##\"\"\"\n\nRespond ONLY with a valid JSON object: {\"verdict\": \"AI_GENERATED\" or \"HUMAN_WRITTEN\", \"confidence\": 0.0 to 1.0, \"analysis\": \"Briefly describe 2-3 specific textual features as evidence and explain your analysis about the text\"}",
 
     "challenger_meta_prompt": "You are an adversarial auditor for AI text detection. Your task is to present a complete alternative assessment when the initial judgment may be wrong. The text under evaluation is:\n\"\"\"##source_text##\"\"\"",
 

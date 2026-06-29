@@ -7,12 +7,12 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 set -a; . "$MAD_PATH/.env"; set +a
 
 # MAX_SAMPLES: -1 for all, or a positive number
-MAX_SAMPLES=-1
+MAX_SAMPLES=1
 
 # MODEL: gpt-5.1 / openai/gpt-5.1-instant / openai/gpt-5.1-thinking / openai/gpt-5-mini / openai/gpt-5.4 / openai/gpt-4.1 / openai/gpt-4.1-mini / anthropic/claude-sonnet-4.5 / deepseek-v4-flash / deepseek-v4-pro
 MODEL=openai/gpt-5.1-instant
-JUDGE_MODEL=anthropic/claude-sonnet-4.5
-AUDITOR_MODEL=openai/gpt-5.1-instant
+# JUDGE_MODEL=openai/gpt-5.1-instant
+# AUDITOR_MODEL=openai/gpt-5.1-instant
 
 # REASONING_EFFORT: none (disable thinking) / low / medium / high (leave empty for default)
 REASONING_EFFORT=
