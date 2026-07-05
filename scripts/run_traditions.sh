@@ -17,18 +17,19 @@ export MAD_OUTPUT_BASELINES="$MAD_PATH/output_baselines"
 # GPUs to expose. Most methods need >=2 free cards (observer+performer /
 # reference+scoring / base+LoRA). Run `nvidia-smi` first and pick FREE cards —
 # do not grab cards others are using, unless it has more than 20GB free GPU.
-GPUS="2,3"
+GPUS="0,1"
 export CUDA_VISIBLE_DEVICES="$GPUS"
-
-# Test subsets (150 human + 150 ai each); trim for a quick smoke test.
-# Other MAD dataloader subsets (binary): test_apt / test_imbd / test_realdet / test_evobench / test_detectrl
-DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
 
 # LAPD methods. Canonical names (fast_detect_gpt / roberta / ...) are assigned
 # inside the LAPD dump; LAPD's --method flag uses these short names.
 # fast/binoculars/lastde/dna_detectllm/roberta_base use cached falcon-7b(instruct)
 # under /data1/wujunxi/kailin/cache (LAPD default --cache_dir ../cache).
-LAPD_METHODS=("fast" "binoculars" "lastde" "dna_detectllm" "roberta_base")
+# LAPD_METHODS=("fast" "binoculars" "lastde" "dna_detectllm" "roberta_base")
+LAPD_METHODS=("irm_double_gpu")
+
+# Test subsets (150 human + 150 ai each); trim for a quick smoke test.
+# Other MAD dataloader subsets (binary): test_apt / test_imbd / test_realdet / test_evobench / test_detectrl
+DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
 
 # Toggles: 1 = run that block, 0 = skip.
 RUN_LAPD=1
