@@ -1,4 +1,4 @@
-# Main Experiment Results Summary (updated 2026-06-28)
+# Main Experiment Results Summary (updated 2026-06-29)
 
 本文档维护当前主实验结果。LLM-judge <!-- / CoT --> 基线的数据来源和被测样本说明见 `docs/2026-06-10_llm-judge-and-cot-results.md`；Fast-DetectGPT 与 Self-Refine 基线见本节下方子表。这里重点汇总 SBD-v2-asym 与 AHA 的最新结果，并给出与基线的关系。
 
@@ -143,6 +143,23 @@ Notes:
 - **强 Judge 提 Precision 不提 Recall**：gpt-5.4 作 Judge 时 FP 仅 6（Precision 95.04，全场最低误报），但 Recall 76.67 略低于默认 79.33——更强的初判更保守，少误报但漏判略多。
 - **全角色换 vs 只换 Judge（同 gpt-4.1-mini）**：只换 Judge（Auditor 仍 gpt-5.1-instant）Acc 80.00，全角色换 Acc 崩到 71.00，差 9pt；Recall 从 72.00 掉到 52.67（FN 42 → 71）。说明审计框架的收益主要来自「强模型做最终裁决」——弱 Auditor 无法纠正 Challenger / Defender 的错误，强 Auditor 能救回相当一部分弱 Judge 的初判错误。换言之，**Auditor 的模型强度至少与 Judge 同等重要**。
 
+### Auditor Model Ablation
+
+固定 M4 / 300 samples、Judge + Challenger + Defender = gpt-5.1-instant，仅替换 Auditor 模型（通过 `replay_auditor.py` 重跑 Auditor 步骤，前三步历史结果不变）：
+
+| Auditor | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN |
+|---|---:|---:|---:|---:|---:|---|
+| gpt-5.1-instant (default) | 300 | 86.33 | 92.25 | 79.33 | 85.30 | 119/10/140/31 |
+| gpt-5.4 | 300 | 84.33 | 96.40 | 71.33 | 81.99 | 107/4/146/43 |
+| anthropic/claude-sonnet-4.5 | 300 | 84.00 | 83.12 | 85.33 | 84.21 | 128/26/124/22 |
+| gpt-4.1-mini | 300 | 86.00 | 92.19 | 78.67 | 84.89 | 118/10/140/32 |
+
+- **默认 Auditor（gpt-5.1-instant）综合最优**（F1 85.30，Precision / Recall 最均衡）。
+- **gpt-5.4 作 Auditor 过度保守**：Precision 全场最高（96.40，FP 仅 4），但 Recall 塌到 71.33（FN 43，比默认多 12 个）——更强的模型更倾向接受初始判断，不愿被 Challenger 说服推翻初判。
+- **claude-sonnet-4.5 作 Auditor 方向相反**：Recall 最高（85.33，比默认 +6），但 Precision 显著下降（83.12，FP 26，比默认多 16）——更容易被 Challenger 说服推翻正确的初始判断，导致 FP 增加。
+- **gpt-4.1-mini 作 Auditor 意外接近默认**（Acc 86.00 / F1 84.89，FP 10 与默认相同），说明 Auditor 角色的模型敏感度低于 Judge。
+- **Auditor 消融的 F1 极差（85.30 vs 81.99）远小于 Judge 消融（85.30 vs 78.26）**，验证了前文的结论：Auditor 模型强度有影响但小于 Judge，审计框架本身的结构增益（Challenger/Defender 辩论 → Auditor 裁决）比单角色的模型选择更关键。
+
 ## 4. Current Takeaways
 
 ### M4: AHA 反超基线
@@ -272,6 +289,9 @@ Notes:
 | SBD RAID instant full | `output/0616/sbd_v2_asym/openai/gpt-5.1-instant_test_raid_sbd_v2_asym_round3/20260616_014527/summary_report.txt` |
 | SBD RAID thinking ai-only + combined | `output/0616/sbd_v2_asym/openai/gpt-5.1-thinking_test_raid_sbd_v2_asym_round3_ai-only/20260616_123500/summary_report.txt` |
 | AHA CReD instant full | `output/0618/audit_sbd/openai/gpt-5.1-instant_test_cred_audit_sbd_round1/20260618_163857/summary_report.txt` |
+| AHA M4 auditor=claude-sonnet-4.5 ablation (replay) | `output/0629/audit_sbd/gpt-5.1-instant_test_m4_audit_sbd_round1_replay_a=claude-sonnet-4.5/20260629_112648/summary_report.txt` |
+| AHA M4 auditor=gpt-4.1-mini ablation (replay) | `output/0629/audit_sbd/gpt-5.1-instant_test_m4_audit_sbd_round1_replay_a=gpt-4.1-mini/20260629_111220/summary_report.txt` |
+| AHA M4 auditor=gpt-5.4 ablation (replay) | `output/0629/audit_sbd/gpt-5.1-instant_test_m4_audit_sbd_round1_replay_a=gpt-5.4/20260629_121717/summary_report.txt` |
 | AHA DetectRL instant (human + ai-only 合并) | `output/0618/audit_sbd/openai/gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260618_160517/summary_report.txt` |
 | AHA M4 no-Defender ablation | `output/0618/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_no_defender_round1/20260618_164729/summary_report.txt` |
 | AHA RAID no-Defender ablation | `output/0619/audit_sbd/openai/gpt-5.1-instant_test_raid_audit_sbd_no_defender_round1/20260619_101915/summary_report.txt` |

@@ -46,6 +46,8 @@ def parse_args():
     parser.add_argument("-b", "--base-url", type=str, default=None)
     parser.add_argument("--reasoning-effort", type=str, default=None,
                         help="none / minimal / low / medium / high")
+    parser.add_argument("--sample-ids", type=str, default=None,
+                        help="Comma/space-separated subset to replay, e.g. 'ai1,ai26,human3'.")
     parser.add_argument("--temperature", type=float, default=0)
     return parser.parse_args()
 
@@ -90,6 +92,15 @@ def main():
     print(f"[INFO] new auditor model: {args.auditor_model}")
 
     sample_files = sorted(f for f in os.listdir(samples_dir) if f.endswith(".json"))
+    if args.sample_ids:
+        import re as _re
+        wanted = set()
+        for tok in _re.split(r"[,\s]+", args.sample_ids.strip()):
+            m = _re.match(r"^(human|ai)(\d+)$", tok)
+            if m:
+                wanted.add(f"{m.group(1)}{m.group(2)}.json")
+        sample_files = [f for f in sample_files if f in wanted]
+        print(f"[INFO] --sample-ids matched {len(sample_files)}/{len(wanted)} files")
     if args.max_samples > 0:
         picked = {}
         for fn in sample_files:
@@ -132,8 +143,8 @@ def main():
     for fn in tqdm(sample_files, desc="replay auditor"):
         sample = json.load(open(os.path.join(samples_dir, fn)))
 
-        if not sample.get("initial_verdict") or "auditor_prompt" not in sample:
-            print(f"[WARN] {fn} is not a complete audit_sbd sample, skipping")
+        if "auditor_prompt" not in sample:
+            print(f"[WARN] {fn} is not a complete audit_sbd sample (no auditor_prompt), skipping")
             verdict_counts[""] += 1
             all_preds.append("")
             all_labels.append(sample.get("true_label", ""))
