@@ -197,6 +197,7 @@ def main():
                     "defense": sample.get("defense", ""),
                     "qualified": sample.get("defender_qualified", df.get("qualified", False)),
                     "revised_verdict": df.get("revised_verdict", ""),
+                    "confidence": sample.get("defense_confidence", df.get("confidence", 0.0)),
                 }
 
             # The only API call in this pipeline.

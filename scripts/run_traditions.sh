@@ -17,13 +17,16 @@ export MAD_OUTPUT_BASELINES="$MAD_PATH/output_baselines"
 # GPUs to expose. Most methods need >=2 free cards (observer+performer /
 # reference+scoring / base+LoRA). Run `nvidia-smi` first and pick FREE cards —
 # do not grab cards others are using, unless it has more than 20GB free GPU.
-GPUS="0,1"
+GPUS="1,2"
 export CUDA_VISIBLE_DEVICES="$GPUS"
+
+# LAPD model names (used by irm / fast / binoculars / lastde / dna_detectllm).
+# Must be base/instruct pairs from the same model family (tokenizer must match).
+LAPD_SCORING_MODEL="llama3.2-1b-instruct"
+LAPD_SAMPLING_MODEL="llama3.2-1b"
 
 # LAPD methods. Canonical names (fast_detect_gpt / roberta / ...) are assigned
 # inside the LAPD dump; LAPD's --method flag uses these short names.
-# fast/binoculars/lastde/dna_detectllm/roberta_base use cached falcon-7b(instruct)
-# under /data1/wujunxi/kailin/cache (LAPD default --cache_dir ../cache).
 # LAPD_METHODS=("fast" "binoculars" "lastde" "dna_detectllm" "roberta_base")
 LAPD_METHODS=("irm_double_gpu")
 
@@ -33,8 +36,8 @@ DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
 
 # Toggles: 1 = run that block, 0 = skip.
 RUN_LAPD=1
-RUN_IMBD=1
-RUN_REMOD=1
+RUN_IMBD=0
+RUN_REMOD=0
 RUN_COLLECT=1   # run collect_metrics.py and print the comparison table at the end
 
 # RAID attack subset (test_raid_attacks): each attack is applied to human+ai alike.
@@ -48,20 +51,24 @@ run_lapd() {
     echo "########## LAPD baselines (env: test) ##########"
     cd "$LAPD_PATH"
     export PYTHONPATH="$LAPD_PATH"
-    # for m in "${LAPD_METHODS[@]}"; do
-    #     for d in "${DATASETS[@]}"; do
-    #         echo "===== LAPD $m / $d ====="
-    #         conda run --no-capture-output -n test python -m method.baselines.run_baselines \
-    #             --method "$m" --data_source "$d" \
-    #             || echo "[ERROR] LAPD $m/$d failed, continuing..."
-    #     done
-    # done
+    for m in "${LAPD_METHODS[@]}"; do
+        for d in "${DATASETS[@]}"; do
+            echo "===== LAPD $m / $d ====="
+            conda run --no-capture-output -n test python -m method.baselines.run_baselines \
+                --method "$m" --data_source "$d" \
+                --scoring_model_name "$LAPD_SCORING_MODEL" \
+                --sampling_model_name "$LAPD_SAMPLING_MODEL" \
+                || echo "[ERROR] LAPD $m/$d failed, continuing..."
+        done
+    done
     if [ "$RUN_ATTACKS" = "1" ]; then
         for m in "${LAPD_METHODS[@]}"; do
             for t in "${RAID_ATTACK_TYPES[@]}"; do
                 echo "===== LAPD $m / test_raid_attacks/$t ====="
                 conda run --no-capture-output -n test python -m method.baselines.run_baselines \
                     --method "$m" --data_source test_raid_attacks --raid_attack_type "$t" \
+                    --scoring_model_name "$LAPD_SCORING_MODEL" \
+                    --sampling_model_name "$LAPD_SAMPLING_MODEL" \
                     || echo "[ERROR] LAPD $m test_raid_attacks/$t failed, continuing..."
             done
         done
@@ -73,12 +80,12 @@ run_imbd() {
     [ "$RUN_IMBD" = "1" ] || return 0
     echo "########## ImBD (env: ImBD) ##########"
     cd "$IMBD_PATH"
-    # for d in "${DATASETS[@]}"; do
-    #     echo "===== ImBD / $d ====="
-    #     conda run --no-capture-output -n ImBD python spo/evaluation.py \
-    #         --benchmark "$d" \
-    #         || echo "[ERROR] ImBD/$d failed, continuing..."
-    # done
+    for d in "${DATASETS[@]}"; do
+        echo "===== ImBD / $d ====="
+        conda run --no-capture-output -n ImBD python spo/evaluation.py \
+            --benchmark "$d" \
+            || echo "[ERROR] ImBD/$d failed, continuing..."
+    done
     if [ "$RUN_ATTACKS" = "1" ]; then
         for t in "${RAID_ATTACK_TYPES[@]}"; do
             echo "===== ImBD / test_raid_attacks/$t ====="
@@ -95,15 +102,15 @@ run_remod() {
     cd "$REMOD_PATH"
     local RES_DIR="./exp/results/benchmarks"
     mkdir -p "$RES_DIR"
-    # for d in "${DATASETS[@]}"; do
-    #     echo "===== ReMoDetect / $d ====="
-    #     conda run --no-capture-output -n ImBD python scripts/supervised.py --reward \
-    #         --model_name trained/trained_model \
-    #         --benchmark "$d" \
-    #         --output_file "$RES_DIR/${d}" \
-    #         --device cuda --cache_dir ./cache --max_samples -1 \
-    #         || echo "[ERROR] ReMoDetect/$d failed, continuing..."
-    # done
+    for d in "${DATASETS[@]}"; do
+        echo "===== ReMoDetect / $d ====="
+        conda run --no-capture-output -n ImBD python scripts/supervised.py --reward \
+            --model_name trained/trained_model \
+            --benchmark "$d" \
+            --output_file "$RES_DIR/${d}" \
+            --device cuda --cache_dir ./cache --max_samples -1 \
+            || echo "[ERROR] ReMoDetect/$d failed, continuing..."
+    done
     if [ "$RUN_ATTACKS" = "1" ]; then
         for t in "${RAID_ATTACK_TYPES[@]}"; do
             echo "===== ReMoDetect / test_raid_attacks/$t ====="

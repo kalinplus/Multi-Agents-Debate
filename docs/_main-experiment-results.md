@@ -91,6 +91,7 @@ Notes:
 | 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN | 备注 |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|
 | AHA | gpt-5.1-instant | M4 | 300 | 86.33 | 92.25 | 79.33 | 85.30 | 119/10/140/31 | round1, 无异常 verdict |
+| AHA (2 rounds) | gpt-5.1-instant | M4 | 300 | 79.00 | 78.43 | 80.00 | 79.21 | 120/33/117/30 | Challenger+Defender 各 2 轮 |
 | AHA | gpt-5.1-instant | RAID | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 110/16/134/40 | ai114 refusal 计为 TP |
 | AHA | gpt-5.1-instant | DetectRL | 300 | 88.00 | 91.91 | 83.33 | 87.41 | 125/11/139/25 | round1, 无异常 verdict |
 | AHA | gpt-5.1-instant | CReD | 300 | 86.67 | 97.41 | 75.33 | 84.96 | 113/3/147/37 | round1, 无异常 verdict |
@@ -284,6 +285,7 @@ Notes:
 | Fast-DetectGPT M4 falcon-7b | `output/0603/fast/test_m4_falcon-7b/20260603_115409/fast_summary.json` |
 | Fast-DetectGPT RAID falcon-7b | `output/0603/fast/test_raid_falcon-7b/20260603_120057/fast_summary.json` |
 | AHA M4 instant full | `output/0627/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_round1/20260627_091914/summary_report.txt` |
+| AHA (2 rounds) M4 instant full | `output/0705/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_round2/20260705_171916/summary_report.txt` |
 | AHA RAID instant full | `output/0617/audit_sbd/openai/gpt-5.1-instant_test_raid_audit_sbd_round1/20260617_103803/summary_report.txt` |
 | SBD M4 instant full | `output/0615/sbd_v2_asym/openai/gpt-5.1-instant_test_m4_sbd_v2_asym_round3/20260615_224428/summary_report.txt` |
 | SBD RAID instant full | `output/0616/sbd_v2_asym/openai/gpt-5.1-instant_test_raid_sbd_v2_asym_round3/20260616_014527/summary_report.txt` |

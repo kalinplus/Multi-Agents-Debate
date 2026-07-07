@@ -188,7 +188,7 @@ Per-sample JSON fields include `source_text`, `true_label`, `verdict`, `confiden
 
 ## Key Documents
 
-- `docs/_main-experiment-results.md` — Master results; Audit-SBD currently leads on M4 and RAID.
+- `docs/_main-experiment-results.md` — **主实验结果汇总文档**：所有方法（LLM-judge / CoT / Self-Refine / SBD-v2-asym / AHA 及消融）在各数据集（M4 / RAID / DetectRL / CReD / RAID attacks）上的 Acc / P / R / F1 指标，以及各 run 的 `summary_report.txt` 路径索引（Section 6）。新增实验结果应同步更新此文件并补充 Source Runs 条目。
 - `docs/2026-06-20_baseline-integration-spec.md` — External baseline integration: unified `raw_scores.json` schema, score-flip table, per-repo run entries.
 - `docs/2026-06-16_audit-sbd-implementation-plan.md` — Audit-SBD design spec.
 - `docs/2026-06-17_from-sbd-v2-asym-to-audit-sbd.md` — Why SBD-v2-asym failed on RAID and why Audit-SBD was introduced.

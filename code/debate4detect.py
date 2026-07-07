@@ -84,11 +84,13 @@ class DetectionDebate:
             audit_no_defender: bool = False,
             attack_type: str = None,
             judge_model_name: str = None,
-            auditor_model_name: str = None
+            auditor_model_name: str = None,
+            cd_rounds: int = 1
         ) -> None:
         self.model_name = model_name
         self.judge_model_name = judge_model_name or model_name
         self.auditor_model_name = auditor_model_name or model_name
+        self.cd_rounds = cd_rounds
         self.temperature = temperature
         self.num_players = num_players
         self.openai_api_key = openai_api_key
@@ -159,6 +161,10 @@ class DetectionDebate:
             prompt_replace("defender_prompt")
             prompt_replace("auditor_meta_prompt")
             prompt_replace("auditor_prompt")
+            prompt_replace("challenger_prompt_r2")
+            prompt_replace("defender_prompt_r2")
+            prompt_replace("auditor_prompt_r2")
+            prompt_replace("auditor_prompt_no_defender_r2")
             if self.attack_type:
                 for key in ("initial_meta_prompt", "challenger_meta_prompt",
                             "defender_meta_prompt", "auditor_meta_prompt"):
@@ -407,14 +413,20 @@ class DetectionDebate:
         result["analysis"] = initial_analysis
         return result
 
-    def _audit_challenge(self, initial_result):
+    def _audit_challenge(self, initial_result, round_num=1, prev_defense_result=None):
         """Ask the challenger to audit the initial judgment."""
-        print(f"===== Audit-SBD Challenger =====\n")
+        print(f"===== Audit-SBD Challenger (Round {round_num}) =====\n")
 
-        prompt = self.save_file["challenger_prompt"] \
+        template_key = "challenger_prompt" if round_num == 1 else "challenger_prompt_r2"
+        prompt = self.save_file[template_key] \
             .replace("##initial_verdict##", initial_result.get("verdict", "")) \
             .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
             .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", "")))
+        if prev_defense_result:
+            prompt = prompt \
+                .replace("##defense##", prev_defense_result.get("defense", "")) \
+                .replace("##defender_qualified##", str(prev_defense_result.get("qualified", False))) \
+                .replace("##defender_revised_verdict##", prev_defense_result.get("revised_verdict", ""))
         self.challenger.add_event(prompt)
         response = self.challenger.ask()
         self.challenger.add_memory(response)
@@ -428,11 +440,12 @@ class DetectionDebate:
         self.save_file["challenge_target_verdict"] = result.get("target_verdict", "")
         return result
 
-    def _audit_defend(self, initial_result, challenge_result):
+    def _audit_defend(self, initial_result, challenge_result, round_num=1):
         """Ask the defender to respond to the challenge."""
-        print(f"===== Audit-SBD Defender =====\n")
+        print(f"===== Audit-SBD Defender (Round {round_num}) =====\n")
 
-        prompt = self.save_file["defender_prompt"] \
+        template_key = "defender_prompt" if round_num == 1 else "defender_prompt_r2"
+        prompt = self.save_file[template_key] \
             .replace("##initial_verdict##", initial_result.get("verdict", "")) \
             .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
             .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", ""))) \
@@ -446,28 +459,38 @@ class DetectionDebate:
         result = extract_json(response)
         if result is None:
             print("[WARN] Defender JSON parsing failed")
-            result = {"defense": "parse_error", "qualified": False, "revised_verdict": initial_result.get("verdict", "")}
+            result = {"defense": "parse_error", "qualified": False, "revised_verdict": initial_result.get("verdict", ""), "confidence": 0.0}
 
         self.save_file["defense"] = result.get("defense", "")
         self.save_file["defender_qualified"] = result.get("qualified", False)
+        self.save_file["defense_confidence"] = result.get("confidence", 0.0)
         return result
 
-    def _audit_final(self, initial_result, challenge_result, defense_result):
+    def _audit_final(self, initial_result, challenge_result, defense_result, rounds_history=None):
         """Run the final auditor decision."""
         print(f"===== Audit-SBD Auditor Final Verdict =====\n")
 
-        template_key = "auditor_prompt_no_defender" if self.audit_no_defender else "auditor_prompt"
-        d = defense_result or {}
-        prompt = self.save_file[template_key] \
-            .replace("##initial_verdict##", initial_result.get("verdict", "")) \
-            .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
-            .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", ""))) \
-            .replace("##challenge##", challenge_result.get("challenge", "")) \
-            .replace("##challenge_target_verdict##", challenge_result.get("target_verdict", "")) \
-            .replace("##challenge_confidence##", str(challenge_result.get("confidence", 0.0))) \
-            .replace("##defense##", d.get("defense", "")) \
-            .replace("##defender_qualified##", str(d.get("qualified", False))) \
-            .replace("##defender_revised_verdict##", d.get("revised_verdict", ""))
+        if self.cd_rounds > 1 and rounds_history:
+            template_key = "auditor_prompt_no_defender_r2" if self.audit_no_defender else "auditor_prompt_r2"
+            prompt = self.save_file[template_key] \
+                .replace("##initial_verdict##", initial_result.get("verdict", "")) \
+                .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
+                .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", ""))) \
+                .replace("##rounds_history##", rounds_history)
+        else:
+            template_key = "auditor_prompt_no_defender" if self.audit_no_defender else "auditor_prompt"
+            d = defense_result or {}
+            prompt = self.save_file[template_key] \
+                .replace("##initial_verdict##", initial_result.get("verdict", "")) \
+                .replace("##initial_confidence##", str(initial_result.get("confidence", 0.0))) \
+                .replace("##initial_reasoning##", initial_result.get("analysis", initial_result.get("reasoning", ""))) \
+                .replace("##challenge##", challenge_result.get("challenge", "")) \
+                .replace("##challenge_target_verdict##", challenge_result.get("target_verdict", "")) \
+                .replace("##challenge_confidence##", str(challenge_result.get("confidence", 0.0))) \
+                .replace("##defense##", d.get("defense", "")) \
+                .replace("##defender_qualified##", str(d.get("qualified", False))) \
+                .replace("##defender_revised_verdict##", d.get("revised_verdict", "")) \
+                .replace("##defense_confidence##", str(d.get("confidence", 0.0)))
         self.auditor.add_event(prompt)
         response = self.auditor.ask()
         self.auditor.add_memory(response)
@@ -491,13 +514,46 @@ class DetectionDebate:
             self.save_file["success"] = True
         return result
 
+    def _format_cd_round(self, round_num, challenge_result, defense_result):
+        parts = [f"Round {round_num}:"]
+        parts.append("Challenger:")
+        parts.append(f"- target_verdict: {challenge_result.get('target_verdict', '')}")
+        parts.append(f"- confidence: {challenge_result.get('confidence', 0.0)}")
+        parts.append(f"- challenge: {challenge_result.get('challenge', '')}")
+        if defense_result:
+            parts.append("Defender:")
+            parts.append(f"- qualified: {defense_result.get('qualified', False)}")
+            parts.append(f"- revised_verdict: {defense_result.get('revised_verdict', '')}")
+            parts.append(f"- confidence: {defense_result.get('confidence', 0.0)}")
+            parts.append(f"- defense: {defense_result.get('defense', '')}")
+        return "\n".join(parts)
+
     def run_audit_sbd(self):
-        """Run one audit-SBD challenge/defense/audit cycle."""
+        """Run audit-SBD challenge/defense/audit cycle(s)."""
         initial_result = self._audit_initial_judge()
-        challenge_result = self._audit_challenge(initial_result)
-        defense_result = None if self.audit_no_defender else self._audit_defend(initial_result, challenge_result)
-        self._audit_final(initial_result, challenge_result, defense_result)
-        self.save_file["stages_completed"] = "audit_round1"
+
+        if self.cd_rounds == 1:
+            challenge_result = self._audit_challenge(initial_result)
+            defense_result = None if self.audit_no_defender else self._audit_defend(initial_result, challenge_result)
+            self._audit_final(initial_result, challenge_result, defense_result)
+        else:
+            defense_result = None
+            rounds_history_parts = []
+            for i in range(self.cd_rounds):
+                challenge_result = self._audit_challenge(
+                    initial_result, round_num=i+1, prev_defense_result=defense_result)
+                if not self.audit_no_defender:
+                    defense_result = self._audit_defend(
+                        initial_result, challenge_result, round_num=i+1)
+                rounds_history_parts.append(
+                    self._format_cd_round(i+1, challenge_result, defense_result))
+            rounds_history = "\n\n".join(rounds_history_parts)
+            self._audit_final(initial_result, challenge_result, defense_result,
+                              rounds_history=rounds_history)
+            self.save_file["rounds_history"] = rounds_history
+
+        self.save_file["stages_completed"] = f"audit_round{self.cd_rounds}"
+        self.save_file["cd_rounds"] = self.cd_rounds
         self._save_players()
 
     def init_agents_sbd_v2(self):
@@ -786,6 +842,7 @@ def parse_args():
     parser.add_argument("--audit-no-defender", action="store_true", default=False, help="Audit-SBD ablation: skip Defender stage (Initial Judge -> Challenger -> Auditor)")
     parser.add_argument("--judge-model", type=str, default=None, help="Model for Initial Judge in Audit-SBD (default: same as --model-name)")
     parser.add_argument("--auditor-model", type=str, default=None, help="Model for Auditor in Audit-SBD (default: same as --model-name)")
+    parser.add_argument("--cd-rounds", type=int, default=1, help="Number of challenge-defend rounds in Audit-SBD (default: 1)")
     parser.add_argument("--theory", type=str, default="none",
                         choices=["none", "polished"],
                         help="Detection prompt variant (currently only audit-sbd honors 'polished')")
@@ -876,7 +933,7 @@ if __name__ == "__main__":
     if args.audit_sbd:
         method_name = "audit_sbd"
         mode_suffix = "_audit_sbd_no_defender" if args.audit_no_defender else "_audit_sbd"
-        round_value = 1
+        round_value = args.cd_rounds
     elif args.sbd_v2_asym:
         method_name = "sbd_v2_asym"
         mode_suffix = "_sbd_v2_asym"
@@ -918,6 +975,7 @@ if __name__ == "__main__":
     run_config['model_name'] = args.model_name
     run_config['judge_model_name'] = args.judge_model
     run_config['auditor_model_name'] = args.auditor_model
+    run_config['cd_rounds'] = args.cd_rounds
     run_config_path = os.path.join(save_file_dir, "run_config.json")
     with open(run_config_path, 'w') as f:
         json.dump(run_config, f, ensure_ascii=False, indent=4)
@@ -945,7 +1003,7 @@ if __name__ == "__main__":
         # NOTE: wrap per-sample init+run so one failure (e.g. transient API error)
         # does not abort the whole dataset; the failed sample is recorded and skipped.
         try:
-            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender, attack_type=args.attack_type, judge_model_name=args.judge_model, auditor_model_name=args.auditor_model)
+            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender, attack_type=args.attack_type, judge_model_name=args.judge_model, auditor_model_name=args.auditor_model, cd_rounds=args.cd_rounds)
 
             if args.audit_sbd:
                 debate.run_audit_sbd()
