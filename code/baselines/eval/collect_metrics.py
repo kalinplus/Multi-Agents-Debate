@@ -3,9 +3,12 @@ Unified baseline metrics collection (spec §3).
 
 Scans output_baselines/*/*/raw_scores.json, computes per (method, dataset):
   - AUROC / PR-AUC (score-based, threshold-independent; abstentions dropped)
-  - Acc / Precision / Recall / F1 @ per-dataset optimal threshold (oracle upper
-    bound, test-leakage; abstentions treated as predicted human)
-  - F1 @ fixed threshold (from thresholds.json; "pending" if threshold is null)
+  - Acc(opt) / F1(opt): per-dataset oracle, each metric at its OWN optimal
+    threshold (test-set leakage — upper-limit reference only).
+  - Acc(unified) / F1(unified): metrics at a per-method unified threshold that
+    maximizes average accuracy across the four main datasets (M4 / RAID /
+    DetectRL-multillm / CReD). One threshold per method, shared across every
+    dataset (including raid_attacks, where it generalizes without tuning).
   - abstention count
 
 Positive class = AI; score convention = higher is more AI (guaranteed by spec §2).
@@ -29,12 +32,17 @@ DEFAULT_ROOT = Path(os.environ.get(
 
 POSITIVE = 1  # AI
 
+# Datasets the per-method unified threshold is tuned on (average-accuracy
+# objective). The same threshold is then applied to every dataset for that
+# method, incl. the raid_attacks variants.
+MAIN_DATASETS = ("test_m4", "test_raid", "test_detectrl_multillm", "test_cred")
+
 # Column order for both csv and md tables.
 COLUMNS = [
     "method", "method_family", "dataset", "n_samples", "n_abstain",
     "AUROC", "PR-AUC",
-    "Acc(opt)", "P(opt)", "R(opt)", "F1(opt)",
-    "F1(fixed)", "threshold_fixed",
+    "Acc(opt)", "F1(opt)",
+    "Acc(unified)", "F1(unified)", "threshold_unified",
 ]
 
 
@@ -81,11 +89,9 @@ def _threshold_metrics(samples, threshold):
     return _confusion(labels, pred)
 
 
-def _optimal_threshold_metrics(samples, *, optimize="acc"):
-    """Acc/P/R/F1 over all candidate thresholds, optimized metric.
-
-    Args:
-        optimize: "acc" to maximize accuracy, "f1" to maximize F1.
+def _oracle_metrics(samples):
+    """Per-dataset oracle: best Acc and best F1, each at its OWN optimal
+    threshold. Returns (best_acc, best_f1, acc_thr, f1_thr).
     """
     labels = [s["label"] for s in samples]
     scores = [(-np.inf if s.get("score") is None else float(s["score"]))
@@ -93,27 +99,62 @@ def _optimal_threshold_metrics(samples, *, optimize="acc"):
     finite = sorted({sc for sc in scores if np.isfinite(sc)})
     if not finite:
         # No scored samples: predict all human at the only viable threshold.
-        return _confusion(labels, [0] * len(labels)), None
-    best, best_thr = None, None
+        empty = _confusion(labels, [0] * len(labels))
+        return empty, empty, None, None
+    best_acc, best_acc_thr = None, None
+    best_f1, best_f1_thr = None, None
     for t in finite:
         pred = [POSITIVE if sc >= t else 0 for sc in scores]
         m = _confusion(labels, pred)
-        key = m["accuracy"] if optimize == "acc" else m["f1"]
-        best_key = best["accuracy"] if best and optimize == "acc" else (best["f1"] if best else None)
-        if best is None or key > best_key:
-            best, best_thr = m, t
-    return best, best_thr
+        if best_acc is None or m["accuracy"] > best_acc["accuracy"]:
+            best_acc, best_acc_thr = m, t
+        if best_f1 is None or m["f1"] > best_f1["f1"]:
+            best_f1, best_f1_thr = m, t
+    return best_acc, best_f1, best_acc_thr, best_f1_thr
 
 
-def evaluate_file(raw, threshold, *, optimize="acc"):
+def _unified_threshold(payloads):
+    """Per-method unified threshold: maximize average accuracy across the main
+    datasets. Candidate thresholds are the pooled finite scores of the main
+    datasets only (raid_attacks stay held-out). Returns None if no main dataset
+    has scored samples.
+    """
+    groups = []
+    pooled = set()
+    for raw in payloads:
+        if raw.get("dataset") not in MAIN_DATASETS:
+            continue
+        samples = raw.get("samples", [])
+        if not samples:
+            continue
+        labels = [s["label"] for s in samples]
+        scores = [(-np.inf if s.get("score") is None else float(s["score"]))
+                  for s in samples]
+        groups.append((labels, scores))
+        pooled.update(sc for sc in scores if np.isfinite(sc))
+    if not groups or not pooled:
+        return None
+    best_t, best_obj = None, None
+    for t in sorted(pooled):
+        accs = []
+        for labels, scores in groups:
+            pred = [POSITIVE if sc >= t else 0 for sc in scores]
+            accs.append(_confusion(labels, pred)["accuracy"])
+        obj = float(np.mean(accs))
+        if best_obj is None or obj > best_obj:
+            best_obj, best_t = obj, t
+    return best_t
+
+
+def evaluate_file(raw, unified_threshold):
     """Compute the full metric row for one raw_scores.json payload."""
     samples = raw.get("samples", [])
     n = len(samples)
     n_abstain = sum(1 for s in samples if s.get("score") is None)
 
     auroc, prauc = _score_based(samples)
-    opt, opt_thr = _optimal_threshold_metrics(samples, optimize=optimize)
-    fixed = _threshold_metrics(samples, threshold)
+    acc_oracle, f1_oracle, _, _ = _oracle_metrics(samples)
+    unified = _threshold_metrics(samples, unified_threshold)
 
     row = {
         "method": raw.get("method", "?"),
@@ -123,14 +164,14 @@ def evaluate_file(raw, threshold, *, optimize="acc"):
         "n_abstain": n_abstain,
         "AUROC": _fmt(auroc),
         "PR-AUC": _fmt(prauc),
-        "Acc(opt)": _fmt(opt["accuracy"]),
-        "P(opt)": _fmt(opt["precision"]),
-        "R(opt)": _fmt(opt["recall"]),
-        "F1(opt)": _fmt(opt["f1"]),
-        "F1(fixed)": _fmt(fixed["f1"]) if fixed else "pending",
-        "threshold_fixed": "pending" if threshold is None else f"{threshold:.4f}",
+        "Acc(opt)": _fmt(acc_oracle["accuracy"]),
+        "F1(opt)": _fmt(f1_oracle["f1"]),
+        "Acc(unified)": _fmt(unified["accuracy"]) if unified else "pending",
+        "F1(unified)": _fmt(unified["f1"]) if unified else "pending",
+        "threshold_unified": ("pending" if unified_threshold is None
+                               else f"{unified_threshold:.4f}"),
     }
-    return row, opt_thr
+    return row
 
 
 def _fmt(x):
@@ -154,16 +195,18 @@ def write_csv(rows, path):
         w.writerows(rows)
 
 
-def write_md(rows, path, *, optimize="acc"):
+def write_md(rows, path):
     lines = [
         "# Baseline Comparison Table",
         "",
         "- Positive class = AI; scores normalized to higher-is-more-AI (spec §2).",
-        "- `(opt)` columns: per-dataset optimal threshold (oracle upper bound, "
-        f"test-set leakage — upper-limit reference only; optimized for **{optimize}**).",
-        "- `F1(fixed)` / `threshold_fixed`: fixed threshold from `thresholds.json`; "
-        "`pending` means not yet tuned (deferred).",
-        "- AUROC/PR-AUC drop abstentions; Acc/P/R/F1 treat abstention as human.",
+        "- `(opt)`: per-dataset oracle, each metric at its OWN optimal threshold "
+        "(test-set leakage — upper-limit reference only).",
+        "- `(unified)`: metrics at a per-method threshold tuned to maximize "
+        "**average accuracy across M4 / RAID / DetectRL-multillm / CReD**, then "
+        "applied to every dataset (incl. raid_attacks). `threshold_unified` is "
+        "shared across all datasets for a given method.",
+        "- AUROC/PR-AUC drop abstentions; Acc/F1 treat abstention as human.",
         "",
         "| " + " | ".join(COLUMNS) + " |",
         "| " + " | ".join("---" for _ in COLUMNS) + " |",
@@ -177,38 +220,37 @@ def main():
     ap = argparse.ArgumentParser(description="Collect unified baseline metrics.")
     ap.add_argument("--root", default=str(DEFAULT_ROOT),
                     help="output_baselines root (default: $MAD_OUTPUT_BASELINES)")
-    ap.add_argument("--optimize", default="acc", choices=["acc", "f1"],
-                    help="metric to optimize for threshold selection (default: acc)")
     args = ap.parse_args()
-    optimize = args.optimize
     root = Path(args.root)
 
-    thr_path = root / "thresholds.json"
-    thresholds = {}
-    if thr_path.exists():
-        with open(thr_path) as f:
-            thresholds = json.load(f)
-    else:
-        print(f"[warn] {thr_path} missing — all F1(fixed) will be pending")
-
-    rows = []
-    found = 0
+    # Pass 1: discover payloads, grouped by method.
+    by_method = {}
     for path, raw in discover(root):
-        found += 1
-        method = raw.get("method", "?")
-        # Canonical method names in thresholds.json (fast_detect_gpt, roberta, ...);
-        # fall back to the directory name if a method field is absent.
-        thr = thresholds.get(method)
-        if thr is None:
-            thr = thresholds.get(path.parent.parent.name)
-        row, opt_thr = evaluate_file(raw, thr, optimize=optimize)
-        rows.append(row)
-        run = f"{path.parent.parent.name}/{path.parent.name}"
-        thr_tag = f" (opt_thr={opt_thr:.4f})" if opt_thr is not None else ""
-        print(f"[ok] {run}: AUROC={row['AUROC']} F1(opt)={row['F1(opt)']}{thr_tag}")
+        method = raw.get("method") or path.parent.parent.name
+        by_method.setdefault(method, []).append((path, raw))
 
-    if not found:
+    if not by_method:
         print(f"[warn] no raw_scores.json found under {root}")
+
+    # Per-method unified threshold, tuned on the main datasets only.
+    unified_thresholds = {
+        method: _unified_threshold([raw for _, raw in entries])
+        for method, entries in by_method.items()
+    }
+
+    # Pass 2: evaluate each file with its method's unified threshold.
+    rows = []
+    for method, entries in by_method.items():
+        uni_thr = unified_thresholds[method]
+        for path, raw in entries:
+            row = evaluate_file(raw, uni_thr)
+            rows.append(row)
+            run = f"{path.parent.parent.name}/{path.parent.name}"
+            print(f"[ok] {run}: AUROC={row['AUROC']} "
+                  f"Acc(opt)={row['Acc(opt)']} F1(opt)={row['F1(opt)']} "
+                  f"Acc(unified)={row['Acc(unified)']} "
+                  f"F1(unified)={row['F1(unified)']} "
+                  f"thr_unified={row['threshold_unified']}")
 
     # Sort for stable output: family, method, dataset.
     rows.sort(key=lambda r: (r["method_family"], r["method"], r["dataset"]))
@@ -216,7 +258,7 @@ def main():
     csv_path = root / "comparison_table.csv"
     md_path = root / "comparison_table.md"
     write_csv(rows, csv_path)
-    write_md(rows, md_path, optimize=optimize)
+    write_md(rows, md_path)
     print(f"\nWrote {csv_path} ({len(rows)} rows)")
     print(f"Wrote {md_path}")
     if rows:
