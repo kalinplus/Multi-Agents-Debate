@@ -962,7 +962,8 @@ if __name__ == "__main__":
             role_parts.append(f"a={args.auditor_model}")
         if role_parts:
             role_suffix = "_" + "_".join(role_parts)
-    param_dir = f"{args.model_name}_{args.data_source}{attack_suffix}{mode_suffix}{theory_suffix}{role_suffix}_round{round_value}{label_suffix}"
+    model_name_safe = args.model_name.replace("/", "_")
+    param_dir = f"{model_name_safe}_{args.data_source}{attack_suffix}{mode_suffix}{theory_suffix}{role_suffix}_round{round_value}{label_suffix}"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     save_file_dir = os.path.join(args.output_root, method_name, param_dir, timestamp)
     os.makedirs(save_file_dir, exist_ok=True)

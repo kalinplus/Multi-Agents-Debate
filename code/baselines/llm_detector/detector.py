@@ -541,7 +541,7 @@ def main():
         Path(args.output_dir)
         / "llm_detector"
         / f"{args.data_source}{dataset_suffix}"
-        / args.model
+        / args.model.replace("/", "_")
         / f"T{args.temperature}"
         / args.theory
         / f"run_{timestamp}"

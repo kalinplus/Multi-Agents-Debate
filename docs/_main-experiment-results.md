@@ -336,7 +336,37 @@ Notes:
 | AHA (enhanced) RAID attack synonym | `output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_synonym_audit_sbd_round1/20260626_113018/summary_report.txt` |
 | AHA (enhanced) RAID attack zero_width_space | `output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_zero_width_space_audit_sbd_round1/20260626_104638/summary_report.txt` |
 
-## 7. Tracking TODO
+## 7. Confidence Calibration (Judge → Auditor)
+
+> 分析日期 2026-07-08。脚本 `code/calibration_analysis.py`（`--main`）。每个 Audit-SBD 样本按 `verdict` vs `true_label` 分判对/判错，分别考察 Initial Judge (`initial_confidence`) 与 Auditor (最终 `confidence`) 的置信度。每 run 就地生成 `<run_dir>/calibration.png`（左：判对/判错分布 hist+KDE；右：reliability diagram，柱上数字为该置信度 bin 的样本数，ECE = 期望校准误差）。汇总见 `output/figures/calibration_delta_ece.png`，其中 ΔECE = Judge ECE − Auditor ECE，正值表示审计改善了校准。
+
+| run | n | acc | Judge ECE | Auditor ECE | Δ(J−A) |
+|---|---|---|---|---|---|
+| AHA M4 instant | 300 | 0.863 | 0.061 | 0.091 | −0.030 |
+| AHA M4 instant (2 rounds) | 300 | 0.790 | 0.061 | 0.057 | +0.004 |
+| AHA RAID instant | 299 | 0.813 | 0.067 | 0.035 | +0.032 |
+| AHA CReD instant | 300 | 0.867 | 0.161 | 0.094 | +0.067 |
+| AHA DetectRL instant | 300 | 0.880 | 0.129 | 0.046 | +0.083 |
+| AHA M4 auditor=claude-sonnet-4.5 (replay) | 300 | 0.840 | 0.038 | 0.098 | −0.060 |
+| AHA M4 auditor=gpt-4.1-mini (replay) | 300 | 0.860 | 0.058 | 0.048 | +0.010 |
+| AHA M4 auditor=gpt-5.4 (replay) | 300 | 0.843 | 0.042 | 0.106 | −0.064 |
+| AHA M4 no-Defender | 300 | 0.847 | 0.083 | 0.046 | +0.037 |
+| AHA RAID no-Defender | 300 | 0.823 | 0.116 | 0.031 | +0.085 |
+| AHA test_apt polished | 300 | 0.790 | 0.141 | 0.034 | +0.107 |
+| AHA test_imbd polished | 300 | 0.810 | 0.151 | 0.072 | +0.079 |
+| AHA RAID-attack homoglyph | 200 | 0.860 | 0.083 | 0.111 | −0.028 |
+| AHA RAID-attack paraphrase | 199 | 0.769 | 0.044 | 0.034 | +0.010 |
+| AHA RAID-attack synonym | 200 | 0.670 | 0.141 | 0.145 | −0.004 |
+| AHA RAID-attack zero_width_space | 200 | 0.820 | 0.081 | 0.075 | +0.006 |
+
+### Takeaways
+
+- **审计整体改善校准**：16 个 run 中 11 个 Auditor ECE 低于 Initial Judge。Judge 本身校准差的 run 改善最大（test_apt polished +0.107、RAID no-Defender +0.085、DetectRL +0.083、test_imbd polished +0.079、CReD +0.067）——审计环节把初始判断的过度自信拉回了对角线。
+- **Auditor 模型选择影响显著**：ablation 中 gpt-4.1-mini 作 auditor 改善校准，但 claude-sonnet-4.5（−0.060）与 gpt-5.4（−0.064）反而使 ECE 上升——更强的 auditor 更易过度自信。注：3 个 replay 的 Judge ECE 本应相同（replay 固定 Initial Judge），实测 0.038 / 0.042 / 0.058 存在差异，疑似 replay 样本口径/覆盖不同，待核对。
+- **多轮审计修正单轮过自信**：M4 单轮 Auditor ECE 0.091（高于 Judge 0.061），2 轮降到 0.057（低于 Judge）。
+- **攻击场景最难校准**：synonym（ECE 0.141 / 0.145，Acc 仅 0.67）与 homoglyph（0.083 → 0.111）下模型既不准又过度自信，是校准的主要失败模式。
+
+## 8. Tracking TODO
 
 1. Run full 300-sample `gpt-5.1-thinking` SBD-v2-asym on RAID.
 2. Add SBD-v2-asym results on DetectRL for the same 300-sample baseline comparison.

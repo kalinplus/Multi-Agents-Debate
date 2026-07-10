@@ -5,10 +5,11 @@ Scans output_baselines/*/*/raw_scores.json, computes per (method, dataset):
   - AUROC / PR-AUC (score-based, threshold-independent; abstentions dropped)
   - Acc(opt) / F1(opt): per-dataset oracle, each metric at its OWN optimal
     threshold (test-set leakage — upper-limit reference only).
-  - Acc(unified) / F1(unified): metrics at a per-method unified threshold that
-    maximizes average accuracy across the four main datasets (M4 / RAID /
-    DetectRL-multillm / CReD). One threshold per method, shared across every
-    dataset (including raid_attacks, where it generalizes without tuning).
+  - Acc(unified) / F1(unified): metrics at a per-method threshold tuned to
+    maximize average accuracy within the dataset's group. Main datasets
+    (M4 / RAID / DetectRL-multillm / CReD) share one threshold tuned on
+    themselves; raid_attacks variants share a separate threshold tuned on
+    themselves. Both groups are test-set-tuned (upper-limit reference).
   - abstention count
 
 Positive class = AI; score convention = higher is more AI (guaranteed by spec §2).
@@ -32,10 +33,11 @@ DEFAULT_ROOT = Path(os.environ.get(
 
 POSITIVE = 1  # AI
 
-# Datasets the per-method unified threshold is tuned on (average-accuracy
-# objective). The same threshold is then applied to every dataset for that
-# method, incl. the raid_attacks variants.
+# Datasets each group's threshold is tuned on (average-accuracy objective).
+# Main datasets tune one threshold for themselves; raid_attacks variants tune
+# a separate threshold for themselves (test-set-tuned, like the main rows).
 MAIN_DATASETS = ("test_m4", "test_raid", "test_detectrl_multillm", "test_cred")
+ATTACK_PREFIX = "test_raid_attacks_"
 
 # Column order for both csv and md tables.
 COLUMNS = [
@@ -113,16 +115,15 @@ def _oracle_metrics(samples):
     return best_acc, best_f1, best_acc_thr, best_f1_thr
 
 
-def _unified_threshold(payloads):
-    """Per-method unified threshold: maximize average accuracy across the main
-    datasets. Candidate thresholds are the pooled finite scores of the main
-    datasets only (raid_attacks stay held-out). Returns None if no main dataset
-    has scored samples.
+def _unified_threshold(payloads, tune_on):
+    """Per-method threshold tuned to maximize average accuracy across the
+    datasets in `tune_on`. Candidate thresholds are the pooled finite scores
+    of those datasets only. Returns None if none has scored samples.
     """
     groups = []
     pooled = set()
     for raw in payloads:
-        if raw.get("dataset") not in MAIN_DATASETS:
+        if raw.get("dataset") not in tune_on:
             continue
         samples = raw.get("samples", [])
         if not samples:
@@ -203,9 +204,11 @@ def write_md(rows, path):
         "- `(opt)`: per-dataset oracle, each metric at its OWN optimal threshold "
         "(test-set leakage — upper-limit reference only).",
         "- `(unified)`: metrics at a per-method threshold tuned to maximize "
-        "**average accuracy across M4 / RAID / DetectRL-multillm / CReD**, then "
-        "applied to every dataset (incl. raid_attacks). `threshold_unified` is "
-        "shared across all datasets for a given method.",
+        "**average accuracy within the dataset's group**. Main datasets "
+        "(M4 / RAID / DetectRL-multillm / CReD) share one threshold tuned on "
+        "themselves; raid_attacks variants share a separate threshold tuned on "
+        "themselves. Both groups are test-set-tuned (upper-limit reference). "
+        "`threshold_unified` is the group threshold applied to that row.",
         "- AUROC/PR-AUC drop abstentions; Acc/F1 treat abstention as human.",
         "",
         "| " + " | ".join(COLUMNS) + " |",
@@ -232,17 +235,29 @@ def main():
     if not by_method:
         print(f"[warn] no raw_scores.json found under {root}")
 
-    # Per-method unified threshold, tuned on the main datasets only.
-    unified_thresholds = {
-        method: _unified_threshold([raw for _, raw in entries])
+    # Per-method thresholds, tuned per group. Main datasets tune one threshold
+    # for themselves; raid_attacks variants tune a separate threshold for
+    # themselves (fairness with the main rows, which are also test-set-tuned).
+    main_thresholds = {
+        method: _unified_threshold([raw for _, raw in entries], MAIN_DATASETS)
+        for method, entries in by_method.items()
+    }
+    attack_thresholds = {
+        method: _unified_threshold(
+            [raw for _, raw in entries],
+            {raw.get("dataset") for _, raw in entries
+             if str(raw.get("dataset", "")).startswith(ATTACK_PREFIX)})
         for method, entries in by_method.items()
     }
 
-    # Pass 2: evaluate each file with its method's unified threshold.
+    # Pass 2: evaluate each file with its group's threshold.
     rows = []
     for method, entries in by_method.items():
-        uni_thr = unified_thresholds[method]
         for path, raw in entries:
+            ds = str(raw.get("dataset", ""))
+            uni_thr = (attack_thresholds[method]
+                       if ds.startswith(ATTACK_PREFIX)
+                       else main_thresholds[method])
             row = evaluate_file(raw, uni_thr)
             rows.append(row)
             run = f"{path.parent.parent.name}/{path.parent.name}"
