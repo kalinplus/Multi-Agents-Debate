@@ -4,18 +4,18 @@
 
 ## 1. Baseline Context
 
-| 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 |
-|---|---|---:|---:|---:|---:|---:|---:|
-| LLM-judge | gpt-5.1-instant | M4 | 300 | 80.67 | 88.33 | 70.67 | 78.52 |
-| LLM-judge | gpt-5.1-instant | RAID | 300 | 78.67 | 84.50 | 72.67 | 78.14 |
-| LLM-judge | gpt-5.1-instant | DetectRL | 300 | 87.33 | 93.08 | 80.67 | 86.43 |
-| LLM-judge | gpt-5.1-instant | CReD | 300 | 82.67 | 99.00 | 66.00 | 79.20 |
+| 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 | ECE |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| LLM-judge | gpt-5.1-instant | M4 | 300 | 80.67 | 88.33 | 70.67 | 78.52 | 0.059 |
+| LLM-judge | gpt-5.1-instant | RAID | 300 | 78.67 | 84.50 | 72.67 | 78.14 | 0.063 |
+| LLM-judge | gpt-5.1-instant | DetectRL | 300 | 87.33 | 93.08 | 80.67 | 86.43 | 0.091 |
+| LLM-judge | gpt-5.1-instant | CReD | 300 | 82.67 | 99.00 | 66.00 | 79.20 | 0.173 |
 
 <!-- | CoT | gpt-5.1-thinking | M4 | 300 | 83.00 | 95.41 | 69.33 | 80.31 | -->
 <!-- | CoT | gpt-5.1-thinking | RAID | 300 | 81.67 | 94.39 | 67.33 | 78.60 | -->
 <!-- | CoT | gpt-5.1-thinking | DetectRL | 300 | 89.00 | 96.80 | 80.67 | 88.00 | -->
 
-Acc 采用既有 baseline 文档中的口径；Precision / Recall / F1 来自各 `summary_report.txt`。
+Acc 采用既有 baseline 文档中的口径；Precision / Recall / F1 来自各 `summary_report.txt`。ECE 基于 `detection_score`（== 模型自报对 verdict 方向的 `confidence`，0–1），排除 `UNCERTAIN`，20 个等宽 bin；口径与 §3 AHA 一致（见 `code/viz/plot_ece_main.py`）。
 
 ### CoT (gpt-5.1-instant, reasoning_effort=medium) Baseline
 
@@ -88,13 +88,13 @@ Notes:
 
 ## 3. AHA Results
 
-| 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN | 备注 |
-|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| AHA | gpt-5.1-instant | M4 | 300 | 86.33 | 92.25 | 79.33 | 85.30 | 119/10/140/31 | round1, 无异常 verdict |
-| AHA (2 rounds) | gpt-5.1-instant | M4 | 300 | 79.00 | 78.43 | 80.00 | 79.21 | 120/33/117/30 | Challenger+Defender 各 2 轮 |
-| AHA | gpt-5.1-instant | RAID | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 110/16/134/40 | ai114 refusal 计为 TP |
-| AHA | gpt-5.1-instant | DetectRL | 300 | 88.00 | 91.91 | 83.33 | 87.41 | 125/11/139/25 | round1, 无异常 verdict |
-| AHA | gpt-5.1-instant | CReD | 300 | 86.67 | 97.41 | 75.33 | 84.96 | 113/3/147/37 | round1, 无异常 verdict |
+| 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 | ECE | TP/FP/TN/FN | 备注 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| AHA | gpt-5.1-instant | M4 | 300 | 86.33 | 92.25 | 79.33 | 85.30 | 0.108 | 119/10/140/31 | round1, 无异常 verdict |
+| AHA (2 rounds) | gpt-5.1-instant | M4 | 300 | 79.00 | 78.43 | 80.00 | 79.21 | - | 120/33/117/30 | Challenger+Defender 各 2 轮 |
+| AHA | gpt-5.1-instant | RAID | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 0.038 | 110/16/134/40 | ai114 refusal 计为 TP |
+| AHA | gpt-5.1-instant | DetectRL | 300 | 88.00 | 91.91 | 83.33 | 87.41 | 0.063 | 125/11/139/25 | round1, 无异常 verdict |
+| AHA | gpt-5.1-instant | CReD | 300 | 86.67 | 97.41 | 75.33 | 84.96 | 0.110 | 113/3/147/37 | round1, 无异常 verdict |
 
 Notes:
 

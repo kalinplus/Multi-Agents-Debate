@@ -14,6 +14,7 @@ PALETTE = {
     "green":  "#008300",  # slot 4
     "violet": "#4a3aa7",  # slot 5
     "red":    "#e34948",  # slot 6
+    "orange": "#f28e2b",  # slot 7
 }
 SURFACE = "#fcfcfb"
 INK  = "#0b0b0b"

@@ -22,7 +22,7 @@ import style  # same-dir module (script dir is on sys.path[0])
 METHODS = [
     ("LLM Judge",        "blue",   [80.67, 88.33, 70.67, 78.52]),
     ("AHA w/o Defender", "aqua",   [84.67, 97.27, 71.33, 82.31]),
-    ("AHA",              "yellow", [86.33, 92.25, 79.33, 85.30]),
+    ("AHA",              "orange", [86.33, 92.25, 79.33, 85.30]),
 ]
 METRICS = ["ACC", "Precision", "Recall", "F1"]
 

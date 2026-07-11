@@ -45,16 +45,13 @@ NAME_LIST = [
 # the artifact carries no human-vs-AI signal. Models otherwise anchor on it.
 ATTACK_PERTURBATION_NOTICE = (
     "ADVERSARIAL-PERTURBATION NOTICE: Some texts here have been deliberately "
-    "corrupted with character-level evasion attacks — e.g. homoglyph / "
-    "look-alike character substitution, zero-width-space insertion, "
-    "character-level misspelling, or case (upper/lower) manipulation. "
-    "The SAME attack is applied to human- and AI-written text alike, so the "
-    "mere presence, type, or density of such character artifacts carries NO "
-    "information about whether the text is AI-generated. Do NOT cite "
-    "character-level anomalies as evidence, treat them as noise. Mentally "
-    "strip the perturbation layer and judge the underlying prose on properties "
-    "that survive it: meaning, sentence structure, vocabulary, fluency, "
-    "coherence, stylistic consistency and so on.\n\n"
+    "corrupted with character-level evasion attacks — homoglyph / look-alike "
+    "character substitution, zero-width-space insertion, character-level "
+    "misspelling, or case manipulation. The SAME attack is applied to human- "
+    "and AI-written text alike, so such character artifacts carry NO "
+    "information about authorship. Treat them as noise, do NOT cite them as "
+    "evidence, and judge the underlying prose. If you see no such character "
+    "artifacts in the text, ignore this notice and classify normally.\n\n"
 )
 
 
