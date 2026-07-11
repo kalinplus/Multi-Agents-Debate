@@ -17,7 +17,7 @@ CODE_DIR = Path(__file__).resolve().parents[2]
 if str(CODE_DIR) not in sys.path:
     sys.path.insert(0, str(CODE_DIR))
 
-from utils.agent import Agent
+from utils.agent import Agent, resolve_credentials
 from utils.extract_json import extract_json
 from baselines.base import BaseDetector
 from baselines.self_refine.prompts import THEORY_PROMPTS
@@ -53,8 +53,7 @@ class SelfRefineDetector(BaseDetector):
         self.sleep_time = sleep_time
         self.rounds = rounds
         self.reasoning_effort = reasoning_effort
-        self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
-        self.base_url = base_url or os.environ.get("OPENAI_BASE_URL")
+        self.api_key, self.base_url = resolve_credentials(model_name, api_key, base_url)
         self.attack_notice = attack_notice
 
         self.proposer = Agent(model_name=model_name, name="SelfRefineProposer",

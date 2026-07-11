@@ -75,7 +75,7 @@ conda run -n d2d python code/debate4detect.py \
 | `-d` / `--data-source` | Dataset key, e.g. `test_m4`, `test_raid`, `test_cred` |
 | `-o` / `--output-root` | Output root directory |
 | `-n` / `--max-samples` | Per-class sample limit; `-1` for all |
-| `-m` / `--model-name` | Model, e.g. `openai/gpt-5.1-instant`, `openai/gpt-5.1-thinking`, `openai/gpt-5-mini`, `openai/gpt-5.4`, `openai/gpt-4.1`, `openai/gpt-4.1-mini`, `anthropic/claude-sonnet-4.5`, Bailian: `qwen3.5-35b-a3b` / `qwen3.5-122b-a10b` / `qwen3.5-397b-a17b` |
+| `-m` / `--model-name` | Model, e.g. `openai/gpt-5.1-instant`, `openai/gpt-5.1-thinking`, `openai/gpt-5-mini`, `openai/gpt-5.4`, `openai/gpt-4.1`, `openai/gpt-4.1-mini`, `anthropic/claude-sonnet-4.5`, DashScope (Bailian): `deepseek-v4-pro` / `deepseek-v4-flash` / `kimi-k2.6` / `kimi-k2.5` / `glm-5.1` / `glm-5.2` / `qwen3.5-35b-a3b` / `qwen3.5-122b-a10b` / `qwen3.5-397b-a17b` / `qwen3-8b` / `qwen3-14b` / `qwen3-32b` / `qwen3-235b-a22b` |
 | `-k` / `--api-key`, `-b` / `--base-url` | OpenAI credentials (fallback to env) |
 | `--sbd`, `--sbd-v2`, `--sbd-v2-asym`, `--audit-sbd` | Mutually exclusive mode switches |
 | `--max-round` | Max rounds for classic MAD only |

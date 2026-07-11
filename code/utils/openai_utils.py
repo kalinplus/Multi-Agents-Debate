@@ -23,6 +23,10 @@ model2max_context = {
     "anthropic/claude-sonnet-4.5": 400000,
     "deepseek-v4-flash": 393216,
     "deepseek-v4-pro": 393216,
+    "kimi-k2.5": 393216,
+    "kimi-k2.6": 393216,
+    "glm-5.1": 393216,
+    "glm-5.2": 393216,
 }
 
 class OutOfQuotaException(Exception):

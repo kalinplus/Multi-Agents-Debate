@@ -29,7 +29,7 @@ from tqdm import tqdm
 
 from dataloader import DataLoader
 
-from utils.agent import Agent
+from utils.agent import Agent, resolve_credentials
 from utils.utils import compute_metrics, generate_report
 from utils.extract_json import extract_json
 
@@ -881,8 +881,7 @@ if __name__ == "__main__":
     load_dotenv(os.path.join(MAD_path, ".env"))
 
     args = parse_args()
-    openai_api_key = args.api_key or os.environ.get("OPENAI_API_KEY")
-    base_url = args.base_url or os.environ.get("OPENAI_BASE_URL")
+    openai_api_key, base_url = resolve_credentials(args.model_name, args.api_key, args.base_url)
 
     # load prompt template and data
     if args.audit_sbd:
