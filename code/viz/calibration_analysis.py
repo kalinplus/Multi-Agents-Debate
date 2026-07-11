@@ -16,6 +16,7 @@ import argparse
 import glob
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -24,15 +25,19 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "viz"))
+import style
+
 VERDICT_MAP = {"AI_GENERATED": "ai", "HUMAN_WRITTEN": "human"}
 
-# dataviz palette: diverging blue<->red on the light surface
-C_CORRECT = "#2a78d6"
-C_WRONG = "#e34948"
-SURFACE = "#fcfcfb"
-INK = "#0b0b0b"
-INK2 = "#52514e"
-GRID = "#e1e0d9"
+# diverging blue<->red on the light surface (dataviz palette slots 1 & 6);
+# ink/surface tokens pulled from the shared style module
+C_CORRECT = style.PALETTE["blue"]
+C_WRONG = style.PALETTE["red"]
+SURFACE = style.SURFACE
+INK = style.INK
+INK2 = style.INK2
+GRID = style.GRID
 
 ROLES = [("judge", "Initial Judge"), ("auditor", "Auditor")]
 CONF_KEYS = {"judge": "initial_confidence", "auditor": "confidence"}
@@ -111,11 +116,7 @@ def reliability(conf, correct, n_bins=10):
 
 
 def _style(ax):
-    ax.set_facecolor(SURFACE)
-    ax.grid(color=GRID, lw=0.6)
-    for s in ax.spines.values():
-        s.set_color(GRID)
-    ax.tick_params(colors=INK2)
+    style.style_axes(ax)
 
 
 def plot_run(samples, out_path, run_name):
@@ -154,7 +155,7 @@ def plot_run(samples, out_path, run_name):
         ax.set_xlabel("confidence", color=INK2)
         ax.set_ylabel("density", color=INK2)
         ax.set_title(f"{name} — confidence distribution", color=INK, fontsize=12)
-        ax.legend(frameon=False, fontsize=9)
+        style.style_legend(ax, fontsize=9)
 
         # reliability
         ax2 = axes[ri, 1]
@@ -211,10 +212,8 @@ def plot_delta_ece(rows, out_path):
     for y, d in zip(ypos, deltas):
         ax.text(d + (0.003 if d >= 0 else -0.003), y, f"{d:+.3f}",
                 va="center", ha="left" if d >= 0 else "right", fontsize=8, color=INK2)
-    ax.grid(axis="x", color=GRID, lw=0.6)
-    for s in ax.spines.values():
-        s.set_color(GRID)
-    ax.tick_params(colors=INK2)
+    style.style_axes(ax, ygrid=False)
+    ax.xaxis.grid(True, color=style.GRID, lw=0.6)
     fig.tight_layout()
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     fig.savefig(out_path, dpi=130, bbox_inches="tight", facecolor=SURFACE)
@@ -234,6 +233,8 @@ def main():
     ap.add_argument("--min-n", type=int, default=50,
                     help="skip runs with fewer samples (default 50)")
     args = ap.parse_args()
+
+    style.apply()
 
     if args.main:
         targets = list(MAIN_RUNS)
@@ -274,7 +275,7 @@ def main():
             print(f"{label:<44} {ts:<16} {st['n']:>4} {acc:>6.3f} "
                   f"{st['judge_ece']:>6.3f} {st['auditor_ece']:>7.3f}")
         if len(rows) >= 2:
-            delta_path = "output/figures/calibration_delta_ece.png"
+            delta_path = "figures/calibration_delta_ece.png"
             plot_delta_ece(rows, delta_path)
             print(f"\n[delta-ece] {delta_path}")
 
