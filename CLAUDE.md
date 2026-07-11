@@ -186,6 +186,20 @@ output/<method>/<model>_<dataset>_<mode>_round<N>[_<sample-label>]/<timestamp>/
 
 Per-sample JSON fields include `source_text`, `true_label`, `verdict`, `confidence`, `Reason`, `Supported Side`, `success`, and `players`.
 
+### Figures & visualization
+
+All paper-figure scripts live in `code/viz/` and write PNGs to `figures/`. `code/viz/style.py` is the shared entry point — every figure imports `style.apply()` / `style.style_axes()` / `style.style_legend()` so colors, fonts, spines, and legend stay consistent across the paper (categorical hues assigned by fixed palette slot, never cycled).
+
+- `style.py` — shared rcParams + palette (`PALETTE`, `INK`, `GRID`, …) and axis/legend helpers.
+- `plot_m4_defender_ablation.py` — Defender-stage ablation grouped bar chart.
+- `calibration_analysis.py` — calibration / ECE plots.
+
+Run from the repo root (the script dir is on `sys.path`, so `import style` resolves):
+
+```bash
+conda run -n d2d python code/viz/plot_m4_defender_ablation.py   # -> figures/*.png
+```
+
 ## Key Documents
 
 - `docs/_main-experiment-results.md` — **主实验结果汇总文档**：所有方法（LLM-judge / CoT / Self-Refine / SBD-v2-asym / AHA 及消融）在各数据集（M4 / RAID / DetectRL / CReD / RAID attacks）上的 Acc / P / R / F1 指标，以及各 run 的 `summary_report.txt` 路径索引（Section 6）。新增实验结果应同步更新此文件并补充 Source Runs 条目。
