@@ -103,6 +103,31 @@ Notes:
 - RAID 的 `ai114`（true=ai）在 Initial Judge 阶段 refusal 得到 `UNDETERMINABLE`，经人工复核计为正确的 AI 判定（TP）；故主表与下文 Defender 消融的 RAID with-Defender 行均已含该修正（Acc 81.33 / F1 79.71），原始 per-sample JSON 未改动。
 - DetectRL 结果由 human run（150）与 ai 部分中断后重跑的 ai-only run（150）合并得到；已核对两轮 `source_text` 同序，合并后 300 样本指标由各 `samples/*.json` 重新计算。
 
+### Revision Structure: LLM-Judge → AHA
+
+将 AHA 最终判定（Auditor）与独立的 LLM-judge 基线逐样本配对（按 `(label, idx)` + `input_text/source_text` 校验，四家 300/300、0 mismatch），考察 AHA 对 LLM-judge 判定的修订结构。C = 判对，W = 判错（相对 true label）。原始计数里 C→C 占 75%+、差异被淹没，故主表报告四个比率（脚本 `code/viz/revision_rates.py`）：
+
+| 数据集 | Correction | Preservation | Rev Precision | Rev Coverage |
+|---|---:|---:|---:|---:|
+| M4 | 50.0 | 95.0 | 70.7 | 13.7 |
+| RAID | 31.1 | 94.1 | 57.6 | 11.0 |
+| DetectRL | 36.8 | 95.4 | 53.8 | 8.7 |
+| CReD | 48.1 | 94.8 | 65.8 | 12.7 |
+
+- **Correction Rate** = N(W→C)/(N(W→C)+N(W→W))：LLM-judge 判错的样本中，AHA 纠回的比例。
+- **Preservation Rate** = N(C→C)/(N(C→C)+N(C→W))：LLM-judge 判对的样本中，AHA 保留的比例。
+- **Revision Precision** = N(W→C)/(N(W→C)+N(C→W))：AHA 推翻 LLM-judge 的样本中，翻对的比例。
+- **Revision Coverage** = (N(W→C)+N(C→W))/N：AHA 推翻的样本占总数的比例（须与 Precision 同报，否则只翻 1 个且翻对也得 100% Precision）。
+
+原始计数（C→C / C→W / W→C / W→W）：M4 230/12/29/29、RAID 225/14/19/42、DetectRL 250/12/14/24、CReD 235/13/25/27。
+
+口径：verdict→pred 取 `AI_GENERATED`→ai、`HUMAN_WRITTEN`→human、其它（`UNCERTAIN`/`UNDETERMINABLE`/空）→ predict human（LLM-judge 侧 9 个、AHA 侧 0~1 个）；RAID `ai114` 依上方备注计为 TP。该口径下 LLM-judge / AHA acc 复现主表（80.67/86.33、79.67/81.33、87.33/88.00、82.67/86.67）。数据来源：LLM-judge runs（M4/RAID/DetectRL 见 `docs/2026-06-10_llm-judge-and-cot-results.md`，CReD 见 §6）+ AHA runs（§6）。
+
+- **Preservation 94–95%（四家一致）**：AHA 极少破坏 LLM-judge 已判对的样本（每家仅翻错 12–14 个），审计偏保守。
+- **Correction 31–50%**：AHA 纠回 1/3~1/2 的 LLM-judge 错误，M4/CReD 最高（≈50%），RAID 最低（31%，42 个 W→W 顽固错误，homoglyph 等对 AHA 亦难）。
+- **Rev Precision 54–71%**：AHA 推翻时多数正确（均 >50%），M4 最高（70.7%），DetectRL 最低（53.8%）。
+- **Rev Coverage 9–14%**：AHA 仅动 9–14% 样本，DetectRL 最保守（8.7%）；配合 Precision 看，AHA 是「少而精」地翻案，而非漫无目的推翻。
+
 ### Defender Stage Ablation
 
 去掉 Defender 阶段（`--audit-no-defender`，流程变为 Initial Judge → Challenger → Auditor），用于检验 Defender 的作用。M4 与 RAID 对比（gpt-5.1-instant, 300 samples）：
