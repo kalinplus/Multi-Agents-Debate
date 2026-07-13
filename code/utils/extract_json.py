@@ -6,6 +6,46 @@ import re
 from typing import Dict, Optional
 
 
+def _repair_truncated_json(s: str) -> str:
+    """Append missing closers for a JSON truncated mid-output (e.g. hit max_tokens).
+
+    Closes an unterminated string first, drops a single trailing comma, then
+    appends the brackets/braces still open. String literals and escapes are
+    respected so braces/quotes inside strings do not confuse the depth tracking.
+    """
+    in_str = False
+    escape = False
+    stack = []
+    for ch in s:
+        if escape:
+            escape = False
+            continue
+        if ch == "\\":
+            escape = True
+            continue
+        if ch == '"':
+            in_str = not in_str
+            continue
+        if in_str:
+            continue
+        if ch in "{[":
+            stack.append(ch)
+        elif ch == "}":
+            if stack and stack[-1] == "{":
+                stack.pop()
+        elif ch == "]":
+            if stack and stack[-1] == "[":
+                stack.pop()
+    repaired = s
+    if in_str:
+        repaired += '"'
+    repaired = repaired.rstrip()
+    if repaired.endswith(","):
+        repaired = repaired[:-1]
+    repaired += "".join("}" if o == "{" else "]" for o in reversed(stack))
+    return repaired
+
+
 def extract_json(response: str) -> Optional[Dict]:
     """
     Extract JSON from LLM response.
@@ -52,5 +92,13 @@ def extract_json(response: str) -> Optional[Dict]:
                         return json.loads(json_str[start:i+1])
                     except json.JSONDecodeError:
                         pass
+        # Truncated output (e.g. model hit max_tokens): close open string and append missing closers
+        repaired = _repair_truncated_json(json_str)
+        try:
+            result = json.loads(repaired)
+            print(f"[WARN] JSON recovered from truncated output (auto-closed {len(repaired) - len(json_str.rstrip()):+d} chars)")
+            return result
+        except json.JSONDecodeError:
+            pass
         print(f"[ERROR] JSON parsing failed for response (first 200 chars): {response[:200]}")
         return None

@@ -200,9 +200,26 @@ Run from the repo root (the script dir is on `sys.path`, so `import style` resol
 conda run -n d2d python code/viz/plot_m4_defender_ablation.py   # -> figures/*.png
 ```
 
+### Reasoning-quality evaluation
+
+`code/viz/reasoning_eval/` is a **method-agnostic** pipeline that grades the *reasoning quality* of any LLM-based detector run (AHA / LLM-judge / Self-Refine) with two local models, complementing the usual Acc/P/R/F1:
+
+- **Prometheus 2** (`/data1/wujunxi/kailin/cache/prometheus-7b-v2.0`, Mistral-7B) — absolute grading 1-5 on 4 rubric dimensions: logical coherence, evidential sufficiency, counter-argument awareness, decisiveness & calibration.
+- **FaithLens** (`/data1/wujunxi/kailin/cache/FaithLens`, Llama-3.1-8B) — objective fact-check: of the checkable claims extracted from the reasoning, the fraction actually supported by the source text. Re-implemented on plain transformers (no vLLM dependency).
+
+Per-sample JSON of each method is normalized into method-specific `components` (AHA: initial_judge/challenger/defender/auditor · Self-Refine: proposal/critic/revise · LLM-judge: judge); each component is scored on all dimensions. Runs in the **`test`** env (torch + transformers), not the API `d2d` env.
+
+```bash
+bash scripts/run_reasoning_eval.sh        # edit RUN_DIRS at the top first
+# -> output_reasoning/<ts>/{scores.jsonl, summary.json}
+```
+
+`summary.json` gives per method × component × dimension means split by overall/correct/wrong, ready to plot. See `docs/2026-07-12_reasoning-quality-eval.md` for the full design (rubrics, normalization, implementation notes).
+
 ## Key Documents
 
 - `docs/_main-experiment-results.md` — **主实验结果汇总文档**：所有方法（LLM-judge / CoT / Self-Refine / SBD-v2-asym / AHA 及消融）在各数据集（M4 / RAID / DetectRL / CReD / RAID attacks）上的 Acc / P / R / F1 指标，以及各 run 的 `summary_report.txt` 路径索引（Section 6）。新增实验结果应同步更新此文件并补充 Source Runs 条目。
+- `docs/2026-07-12_reasoning-quality-eval.md` — Reasoning-quality eval pipeline (Prometheus 2 + FaithLens): rubrics, per-method normalization, self-hosted FaithLens inference, usage.
 - `docs/2026-06-20_baseline-integration-spec.md` — External baseline integration: unified `raw_scores.json` schema, score-flip table, per-repo run entries.
 - `docs/2026-06-16_audit-sbd-implementation-plan.md` — Audit-SBD design spec.
 - `docs/2026-06-17_from-sbd-v2-asym-to-audit-sbd.md` — Why SBD-v2-asym failed on RAID and why Audit-SBD was introduced.
