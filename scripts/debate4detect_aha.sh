@@ -7,12 +7,12 @@ MAD_PATH=/data1/wujunxi/kailin/Multi-Agents-Debate
 set -a; . "$MAD_PATH/.env"; set +a
 
 # MAX_SAMPLES: -1 for all, or a positive number
-MAX_SAMPLES=5
+MAX_SAMPLES=-1
 
 # MODELS: iterate over models; provider (OPENAI_* / DASHSCOPE_*) is auto-selected in Python.
 #   gpt-5.1 / openai/gpt-5.1-instant / openai/gpt-5.1-thinking / openai/gpt-5-mini / openai/gpt-5.4 / openai/gpt-4.1 / openai/gpt-4.1-mini / anthropic/claude-sonnet-4.5 / deepseek-v4-flash / deepseek-v4-pro / kimi-k2.5 / kimi-k2.6 / glm-5.1 / glm-5.2 / qwen3.5-35b-a3b / qwen3.5-122b-a10b / qwen3.5-397b-a17b / qwen3-8b / qwen3-14b / qwen3-32b / qwen3-235b-a22b
 # MODELS=("qwen3-8b" "qwen3-14b" "qwen3-32b" "qwen3.5-35b-a3b" "qwen3.5-122b-a10b")
-MODELS=("qwen3-32b")
+MODELS=("qwen3.5-122b-a10b")
 # JUDGE_MODEL=openai/gpt-5.1-instant
 # AUDITOR_MODEL=openai/gpt-5.1-instant
 
@@ -56,7 +56,7 @@ for model in "${MODELS[@]}"; do
 done
 
 # # "homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space"
-# RAID_ATTACK_TYPES=("zero_width_space" "synonym")
+# RAID_ATTACK_TYPES=("perplexity_misspelling")
 # RAID_ATTACK_SAMPLES=-1
 
 # # RAID attacks (Audit-SBD)

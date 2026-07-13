@@ -298,7 +298,7 @@ CoT（同一 `llm_detector` 单次调用，`reasoning_effort=medium`）相对 LL
 
 ## 5. RAID Attack Results
 
-RAID 附加攻击子集（homoglyph / paraphrase / synonym / zero_width_space）上的对比，每类攻击 100 AI + 100 human = 200 样本。所有基线方法均开启 `attack_notice=True`，AHA（audit_sbd）走标准 4-step pipeline。Acc / Precision / Recall / F1 取各 `summary_report.txt` 的 Evaluation Metrics 块。
+RAID 附加攻击子集（homoglyph / paraphrase / perplexity_misspelling / synonym / zero_width_space）上的对比，每类攻击 100 AI + 100 human = 200 样本。所有基线方法均开启 `attack_notice=True`，AHA（audit_sbd）走标准 4-step pipeline。Acc / Precision / Recall / F1 取各 `summary_report.txt` 的 Evaluation Metrics 块。
 
 ### Overview
 
@@ -306,6 +306,7 @@ RAID 附加攻击子集（homoglyph / paraphrase / synonym / zero_width_space）
 |------|------|---------|---:|----:|----------:|-------:|---:|
 | LLM-judge | gpt-5.1-instant | homoglyph | 200 | 81.50 | 77.88 | 88.00 | 82.63 |
 | LLM-judge | gpt-5.1-instant | paraphrase | 200 | 74.50 | 79.52 | 66.00 | 72.13 |
+| LLM-judge | gpt-5.1-instant | perplexity_misspelling | 200 | 78.00 | 98.28 | 57.00 | 72.15 |
 | LLM-judge | gpt-5.1-instant | synonym | 200 | 69.50 | 63.83 | 90.00 | 74.69 |
 | LLM-judge | gpt-5.1-instant | zero_width_space | 200 | 78.50 | 95.24 | 60.00 | 73.62 |
 | CoT (medium) | gpt-5.1-instant | homoglyph | 200 | 86.00 | 83.33 | 90.00 | 86.54 |
@@ -314,30 +315,35 @@ RAID 附加攻击子集（homoglyph / paraphrase / synonym / zero_width_space）
 | CoT (medium) | gpt-5.1-instant | zero_width_space | 200 | 77.50 | 93.65 | 59.00 | 72.39 |
 | CoT (low) | gpt-5.1-thinking | homoglyph | 200 | 86.00 | 97.37 | 74.00 | 84.09 |
 | CoT (low) | gpt-5.1-thinking | paraphrase | 200 | 74.50 | 91.53 | 54.00 | 67.92 |
+| CoT (low) | gpt-5.1-thinking | perplexity_misspelling | 200 | 70.00 | 97.62 | 41.00 | 57.75 |
 | CoT (low) | gpt-5.1-thinking | synonym | 200 | 67.00 | 63.28 | 81.00 | 71.05 |
 | CoT (low) | gpt-5.1-thinking | zero_width_space | 200 | 72.00 | 97.83 | 45.00 | 61.64 |
 | Self-Refine | gpt-5.1-instant | homoglyph | 200 | 80.00 | 75.86 | 88.00 | 81.48 |
 | Self-Refine | gpt-5.1-instant | paraphrase | 200 | 74.50 | 78.82 | 67.00 | 72.43 |
+| Self-Refine | gpt-5.1-instant | perplexity_misspelling | 200 | 77.00 | 96.55 | 56.00 | 70.89 |
 | Self-Refine | gpt-5.1-instant | synonym | 200 | 65.50 | 61.31 | 84.00 | 70.89 |
 | Self-Refine | gpt-5.1-instant | zero_width_space | 200 | 78.50 | 90.14 | 64.00 | 74.85 |
 | AHA (enhanced) | gpt-5.1-instant | homoglyph | 200 | 86.00 | 92.86 | 78.00 | 84.78 |
 | AHA (enhanced) | gpt-5.1-instant | paraphrase | 200 | 77.00 | 78.72 | 74.00 | 76.29 |
+| AHA (enhanced) | gpt-5.1-instant | perplexity_misspelling | 200 | 84.00 | 98.57 | 69.00 | 81.18 |
 | AHA (enhanced) | gpt-5.1-instant | synonym | 200 | 67.00 | 61.81 | 89.00 | 72.95 |
 | AHA (enhanced) | gpt-5.1-instant | zero_width_space | 200 | 82.00 | 87.21 | 75.00 | 80.65 |
 
 Notes:
 
-- LLM-judge 在 homoglyph / paraphrase / zero_width_space 上各有 2–5 个 `UNCERTAIN` verdict；CoT (medium) 在 paraphrase / synonym / zero_width_space 上各有 2–4 个；Self-Refine 在 paraphrase / synonym 上各有 1–2 个；CoT (low) 和 AHA 均无 `UNCERTAIN`。所有指标统一采用 Evaluation Metrics 块口径（`UNCERTAIN` 按 human 预测处理）。
+- LLM-judge 在 homoglyph / paraphrase / perplexity_misspelling / zero_width_space 上各有 2–5 个 `UNCERTAIN` verdict；CoT (medium) 在 paraphrase / synonym / zero_width_space 上各有 2–4 个；Self-Refine 在 paraphrase / perplexity_misspelling / synonym 上各有 1–3 个；AHA 在 perplexity_misspelling 上有 3 个空 verdict；CoT (low) 无 `UNCERTAIN`。所有指标统一采用 Evaluation Metrics 块口径（`UNCERTAIN` / 空 verdict 按 human 预测处理）。
 - CoT (medium) 即 LLM-judge 单次调用 + `reasoning_effort=medium`；CoT (low) 换用 `gpt-5.1-thinking` + `reasoning_effort=low`。与主实验 Section 1 的 CoT 基线为同一配置。
 - AHA 为 audit_sbd 4-step pipeline（Initial Judge → Challenger → Defender → Auditor），无 early stop，与主实验 Section 3 同配置。
 - Self-Refine 为单轮 proposer-critic（`rounds=1`），与主实验 Section 1 同配置。
-- `AHA (enhanced)` 为强化后的 audit_sbd 4-step pipeline（与主实验 Section 3 的标准 AHA 相比，Challenger / Defender / Auditor prompt 经过针对性优化）。相比原始 AHA，强化版整体 Precision 下降但 Recall 大幅提升（homoglyph +9 / paraphrase +12 / synonym +7 / zero_width_space +13），Acc 和 F1 在 3/4 攻击上改善（synonym Acc 略降 2.50 但 F1 基本持平）。
+- `AHA (enhanced)` 为强化后的 audit_sbd 4-step pipeline（与主实验 Section 3 的标准 AHA 相比，Challenger / Defender / Auditor prompt 经过针对性优化）。相比原始 AHA，强化版整体 Precision 下降但 Recall 大幅提升（homoglyph +9 / paraphrase +12 / synonym +7 / zero_width_space +13），Acc 和 F1 在 3/4 已有原始对照的攻击上改善（synonym Acc 略降 2.50 但 F1 基本持平）。perplexity_misspelling 为 0713 新增攻击结果，暂不纳入这组原始 AHA 对照差分。
 
 ### Per-Attack Analysis
 
 **Homoglyph**：CoT (medium) 最佳（Acc 86.00 / F1 86.54），相比 LLM-judge 提升 +4.50 Acc / +3.91 F1。CoT (low) 同 Acc 但 F1 低 2.45（P 极高 97.37 但 R 仅 74.00，过度保守）。AHA (enhanced) 紧随其后（Acc 86.00 / F1 84.78），Recall 从原始 AHA 的 69.00 大幅提升到 78.00（+9），Precision 从 100 降到 92.86（6 FP），整体 F1 提升 +3.12——强化 prompt 显著缓解了审计流程对 homoglyph 伪影的过度审慎，在保持低 FP 的同时大幅减少 FN。Self-Refine 弱于所有 CoT 变体（Acc 80.00）。
 
 **Paraphrase**：AHA (enhanced) 和 CoT (medium) 并列最佳（均 Acc 77.00），AHA F1 更高（76.29 vs 74.44，Recall 74.00 vs 67.00）。LLM-judge / Self-Refine / CoT (low) 均为 74.50，但 CoT (low) 的 F1 明显更低（67.92 vs 72.13–72.43），recall 仅 54.00。AHA 强化后相对原始版本（Acc 76.50 / F1 72.51）F1 提升 +3.78，Recall 从 62.00 提升到 74.00（+12）。
+
+**Perplexity_misspelling**：AHA (enhanced) 最佳（Acc 84.00 / F1 81.18），明显高于 LLM-judge（78.00 / 72.15）、Self-Refine（77.00 / 70.89）和 CoT (low)（70.00 / 57.75）。该攻击下各方法 Precision 都很高（96.55–98.57），主要差异来自 Recall：AHA 达到 69.00，LLM-judge / Self-Refine 分别为 57.00 / 56.00，CoT (low) 仅 41.00。说明 misspelling 型扰动不会显著抬高 FP，但会让单次判断和 self-refine 更保守，AHA 的审计流程在召回上更稳。
 
 **Synonym**：所有方法表现最差（最高 Acc 仅 69.50），LLM-judge 最佳（69.50），CoT (medium) 略低（68.50），AHA (enhanced) 67.00。但 AHA 强化后 Recall 从 82.00 提升到 89.00（+7，所有方法中最高），代价是 Precision 降到 61.81（55 FP）、Acc 略降 2.50。Synonym 替换对检测器干扰最大——替换后的词汇仍在语料库中，语义几乎不变，各方法均难以区分。Self-Refine 最弱（Acc 65.50 / F1 70.89）。
 
@@ -346,11 +352,12 @@ Notes:
 ### Cross-Method Takeaways
 
 1. **Synonym 是最难检测的攻击**：所有方法 Acc 均低于 70，F1 低于 75。Synonym 替换几乎不改变语义分布，检测器缺乏区分信号。
-2. **CoT (medium) 整体最稳**：homoglyph 和 paraphrase 最佳，synonym 接近最佳，zero_width_space 略低于 AHA。与主实验结论一致——单次 CoT 在 reasoning_effort=medium 下提供稳定增益。
-3. **AHA (enhanced) 在 homoglyph 上取得 Precision-Recall 更好平衡**：原始 AHA 的 0 FP / 31 FN（TP/FP/TN/FN = 69/0/100/31）变为强化版的 6 FP / 22 FN（78/6/94/22），Precision 从 100 降到 92.86 但 Recall 从 69.00 提升到 78.00，F1 +3.12。强化 prompt 有效缓解了审计流程对伪影的过度审慎。
-4. **CoT (low) 在 encoding 类攻击上崩塌**：zero_width_space recall 仅 45.00，homoglyph recall 也仅 74.00。Thinking 模型 low effort 的过度保守在编码类攻击上被放大——模型倾向忽略或降低可疑信号权重。
-5. **Self-Refine 在攻击场景下全面弱于 CoT**：四种攻击均低于 CoT (medium)，synonym 和 paraphrase 甚至低于 LLM-judge。自我精炼在攻击干扰下的增益不如单次 CoT 推理。
-6. **AHA 强化后 Recall 全面提升，Precision-Recall trade-off 整体正向**：四种攻击 Recall 均提升（+7 ~ +13），F1 在 3/4 攻击上改善（homoglyph +3.12 / paraphrase +3.78 / zero_width_space +5.04），synonym 基本持平（+0.06）。强化 prompt 的核心收益是减少审计流程对边缘 case 的过度审慎，降低 FN 而不显著增加 FP。
+2. **Perplexity_misspelling 上 AHA 优势最大**：AHA 相对 LLM-judge 提升 +6.00 Acc / +9.03 F1，相对 CoT (low) 提升 +14.00 Acc / +23.43 F1，收益主要来自更高 Recall。
+3. **CoT (medium) 整体最稳（已跑四类攻击）**：homoglyph 和 paraphrase 最佳，synonym 接近最佳，zero_width_space 略低于 AHA。与主实验结论一致——单次 CoT 在 reasoning_effort=medium 下提供稳定增益。perplexity_misspelling 暂缺 CoT (medium) run，后续补跑后再比较。
+4. **AHA (enhanced) 在 homoglyph 上取得 Precision-Recall 更好平衡**：原始 AHA 的 0 FP / 31 FN（TP/FP/TN/FN = 69/0/100/31）变为强化版的 6 FP / 22 FN（78/6/94/22），Precision 从 100 降到 92.86 但 Recall 从 69.00 提升到 78.00，F1 +3.12。强化 prompt 有效缓解了审计流程对伪影的过度审慎。
+5. **CoT (low) 在 encoding / spelling 类攻击上崩塌**：zero_width_space recall 仅 45.00，perplexity_misspelling 仅 41.00，homoglyph 也仅 74.00。Thinking 模型 low effort 的过度保守在表层扰动攻击上被放大——模型倾向忽略或降低可疑信号权重。
+6. **Self-Refine 在攻击场景下全面弱于 CoT / AHA**：已跑的五类攻击中，Self-Refine 没有取得最佳；在 synonym 和 paraphrase 上甚至低于 LLM-judge。自我精炼在攻击干扰下的增益不如单次 CoT 推理或 AHA 审计。
+7. **AHA 强化后 Recall 全面提升，Precision-Recall trade-off 整体正向**：四种已有原始对照的攻击 Recall 均提升（+7 ~ +13），F1 在 3/4 攻击上改善（homoglyph +3.12 / paraphrase +3.78 / zero_width_space +5.04），synonym 基本持平（+0.06）。新增 perplexity_misspelling 中 AHA 同样是当前最佳（Acc 84.00 / F1 81.18）。强化 prompt 的核心收益是减少审计流程对边缘 case 的过度审慎，降低 FN 而不显著增加 FP。
 
 ## 6. Source Runs
 
@@ -410,6 +417,7 @@ Notes:
 | Baseline summary | `docs/2026-06-10_llm-judge-and-cot-results.md` |
 | LLM-judge RAID attack homoglyph | `output/0624/llm_detector/test_raid_attacks_homoglyph/openai/gpt-5.1-instant/T0.0/none/run_20260624_195159/summary_report.txt` |
 | LLM-judge RAID attack paraphrase | `output/0624/llm_detector/test_raid_attacks_paraphrase/openai/gpt-5.1-instant/T0.0/none/run_20260624_211352/summary_report.txt` |
+| LLM-judge RAID attack perplexity_misspelling | `output/0713/llm_detector/test_raid_attacks_perplexity_misspelling/openai_gpt-5.1-instant/T0.0/none/run_20260713_151146/summary_report.txt` |
 | LLM-judge RAID attack synonym | `output/0624/llm_detector/test_raid_attacks_synonym/openai/gpt-5.1-instant/T0.0/none/run_20260624_212421/summary_report.txt` |
 | LLM-judge RAID attack zero_width_space | `output/0624/llm_detector/test_raid_attacks_zero_width_space/openai/gpt-5.1-instant/T0.0/none/run_20260624_213537/summary_report.txt` |
 | CoT (medium) RAID attack homoglyph | `output/0625/llm_detector/test_raid_attacks_homoglyph/openai/gpt-5.1-instant/T0.0/none/run_20260625_091003/summary_report.txt` |
@@ -418,14 +426,17 @@ Notes:
 | CoT (medium) RAID attack zero_width_space | `output/0625/llm_detector/test_raid_attacks_zero_width_space/openai/gpt-5.1-instant/T0.0/none/run_20260625_094717/summary_report.txt` |
 | CoT (low) RAID attack homoglyph | `output/0625/llm_detector/test_raid_attacks_homoglyph/openai/gpt-5.1-thinking/T0.0/none/run_20260625_091022/summary_report.txt` |
 | CoT (low) RAID attack paraphrase | `output/0625/llm_detector/test_raid_attacks_paraphrase/openai/gpt-5.1-thinking/T0.0/none/run_20260625_093025/summary_report.txt` |
+| CoT (low) RAID attack perplexity_misspelling | `output/0713/llm_detector/test_raid_attacks_perplexity_misspelling/openai_gpt-5.1-thinking/T0.0/none/run_20260713_164828/summary_report.txt` |
 | CoT (low) RAID attack synonym | `output/0625/llm_detector/test_raid_attacks_synonym/openai/gpt-5.1-thinking/T0.0/none/run_20260625_094718/summary_report.txt` |
 | CoT (low) RAID attack zero_width_space | `output/0625/llm_detector/test_raid_attacks_zero_width_space/openai/gpt-5.1-thinking/T0.0/none/run_20260625_100658/summary_report.txt` |
 | Self-Refine RAID attack homoglyph | `output/0625/self_refine/test_raid_attacks_homoglyph/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_091135/summary_report.txt` |
 | Self-Refine RAID attack paraphrase | `output/0625/self_refine/test_raid_attacks_paraphrase/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_094319/summary_report.txt` |
+| Self-Refine RAID attack perplexity_misspelling | `output/0713/self_refine/test_raid_attacks_perplexity_misspelling/openai_gpt-5.1-instant/T0.0_r1/none/run_20260713_164719/summary_report.txt` |
 | Self-Refine RAID attack synonym | `output/0625/self_refine/test_raid_attacks_synonym/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_101317/summary_report.txt` |
 | Self-Refine RAID attack zero_width_space | `output/0625/self_refine/test_raid_attacks_zero_width_space/openai_gpt-5.1-instant/T0.0_r1/none/run_20260625_104325/summary_report.txt` |
 | AHA (enhanced) RAID attack homoglyph | `output/0625/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_homoglyph_audit_sbd_round1/20260625_212308/summary_report.txt` |
 | AHA (enhanced) RAID attack paraphrase | `output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_paraphrase_audit_sbd_round1/20260626_091005/summary_report.txt` |
+| AHA (enhanced) RAID attack perplexity_misspelling | `output/0713/audit_sbd/openai_gpt-5.1-instant_test_raid_attacks_perplexity_misspelling_audit_sbd_round1/20260713_150933/summary_report.txt` |
 | AHA (enhanced) RAID attack synonym | `output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_synonym_audit_sbd_round1/20260626_113018/summary_report.txt` |
 | AHA (enhanced) RAID attack zero_width_space | `output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_attacks_zero_width_space_audit_sbd_round1/20260626_104638/summary_report.txt` |
 

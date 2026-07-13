@@ -28,22 +28,22 @@ LAPD_SAMPLING_MODEL="llama3.2-1b"
 # LAPD methods. Canonical names (fast_detect_gpt / roberta / ...) are assigned
 # inside the LAPD dump; LAPD's --method flag uses these short names.
 # LAPD_METHODS=("fast" "binoculars" "lastde" "dna_detectllm" "roberta_base")
-LAPD_METHODS=("irm_double_gpu")
+LAPD_METHODS=("irm_double_gpu" "fast" "binoculars" "lastde" "dna_detectllm" "roberta_base")
 
 # Test subsets (150 human + 150 ai each); trim for a quick smoke test.
 # Other MAD dataloader subsets (binary): test_apt / test_imbd / test_realdet / test_evobench / test_detectrl
-DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred")
+DATASETS=()
 
 # Toggles: 1 = run that block, 0 = skip.
 RUN_LAPD=1
-RUN_IMBD=0
-RUN_REMOD=0
+RUN_IMBD=1
+RUN_REMOD=1
 RUN_COLLECT=1   # run collect_metrics.py and print the comparison table at the end
 
 # RAID attack subset (test_raid_attacks): each attack is applied to human+ai alike.
 # Requires the per-repo --raid_attack_type flag added by the MAD adapter patch.
 # "homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space"
-RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "synonym" "zero_width_space")
+RAID_ATTACK_TYPES=("perplexity_misspelling")
 RUN_ATTACKS=1   # 1 = run the RAID attack loop for each enabled baseline, 0 = skip
 
 run_lapd() {

@@ -11,7 +11,7 @@ set -a; . "$MAD_PATH/.env"; set +a
 # MODELS: iterate over models; provider (OPENAI_* / DASHSCOPE_*) is auto-selected in Python.
 #   gpt-5.1 / openai/gpt-5.1-instant / openai/gpt-5.1-thinking / openai/gpt-5-mini / openai/gpt-5.4 / openai/gpt-4.1 / openai/gpt-4.1-mini / anthropic/claude-sonnet-4.5 / deepseek-v4-flash / deepseek-v4-pro / kimi-k2.5 / kimi-k2.6 / glm-5.1 / glm-5.2 / qwen3.5-35b-a3b / qwen3.5-122b-a10b / qwen3.5-397b-a17b / qwen3-8b / qwen3-14b / qwen3-32b / qwen3-235b-a22b
 # MODELS=("qwen3-8b" "qwen3-14b" "qwen3-32b" "qwen3-235b-a22b")
-MODELS=("deepseek-v4-flash" "deepseek-v4-pro" "kimi-k2.5" "kimi-k2.6" "glm-5.1" "glm-5.2" "qwen3-235b-a22b")
+MODELS=("openai/gpt-5.1-instant")
 
 # MAX_SAMPLES: -1 for all, or a positive number
 MAX_SAMPLES=-1
@@ -19,7 +19,7 @@ MAX_SAMPLES=-1
 # CoT modes (mutually exclusive; leave both empty for plain zero-shot):
 #   CoT-A (reasoning-effort): REASONING_EFFORT=medium  -> instant only accepts "medium" (low/high rejected); trace in result['thinking']
 #   CoT-B (prompt-CoT)       : THEORY=cot              -> visible step-by-step reasoning; trace in result['raw_response']
-REASONING_EFFORT=""
+REASONING_EFFORT="low"
 THEORY=""
 
 # METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) 
@@ -47,7 +47,7 @@ for model in "${MODELS[@]}"; do
 done
 
 # # "homoglyph" "paraphrase" "perplexity_misspelling" "synonym" "upper_lower" "zero_width_space"
-# RAID_ATTACK_TYPES=("homoglyph" "paraphrase" "synonym" "zero_width_space")
+# RAID_ATTACK_TYPES=("perplexity_misspelling")
 # RAID_ATTACK_SAMPLES=-1
 
 # # ATTACK_NOTICE: prepend the adversarial-perturbation notice on RAID attack runs (llm_detector / self_refine), leave emtpy for not using
