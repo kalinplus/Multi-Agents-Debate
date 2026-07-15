@@ -423,7 +423,7 @@ class DetectionDebate:
             prompt = prompt \
                 .replace("##defense##", prev_defense_result.get("defense", "")) \
                 .replace("##defender_qualified##", str(prev_defense_result.get("qualified", False))) \
-                .replace("##defender_revised_verdict##", prev_defense_result.get("revised_verdict", ""))
+                .replace("##defender_revised_verdict##", prev_defense_result.get("revised_verdict") or "")
         self.challenger.add_event(prompt)
         response = self.challenger.ask()
         self.challenger.add_memory(response)
@@ -486,7 +486,7 @@ class DetectionDebate:
                 .replace("##challenge_confidence##", str(challenge_result.get("confidence", 0.0))) \
                 .replace("##defense##", d.get("defense", "")) \
                 .replace("##defender_qualified##", str(d.get("qualified", False))) \
-                .replace("##defender_revised_verdict##", d.get("revised_verdict", "")) \
+                .replace("##defender_revised_verdict##", d.get("revised_verdict") or "") \
                 .replace("##defense_confidence##", str(d.get("confidence", 0.0)))
         self.auditor.add_event(prompt)
         response = self.auditor.ask()

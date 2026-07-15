@@ -235,6 +235,21 @@ Notes:
 
 **⚠️ 是否呈现待讨论**：本节揭示 AHA 在主流开源模型（尤其 Kimi/GLM）上失效，与论文「AHA 可迁移、审计增益稳定」的主张存在张力。三种处理：(1) 不纳入正文，仅作内部诊断（解释为何主实验锁定 GPT/Claude）；(2) 纳入但限定 scope——明确 AHA 适用于「Auditor 能抵抗 Challenger 的模型」，开源模型失效作为 method limitation 讨论；(3) 作为 model-selection criterion / future work（AHA 需 stance-stable 的 Auditor）。
 
+### Backbone Scaling (0713 统一批次)
+
+固定 M4 / 300 samples、全角色同骨干（full-swap AHA），5 个 Qwen 规格按参数量排序（dense 8B/14B/32B + MoE 35B-A3B / 122B-A10B），同批次同配置跑出、口径一致，用作 backbone scaling 曲线原材料。
+
+| 方法 | 骨干(全角色) | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN | empty |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| AHA | qwen3-8b | 300 | 57.33 | 62.79 | 36.00 | 45.76 | 54/32/118/96 | 0 |
+| AHA | qwen3-14b | 300 | 66.33 | 60.25 | 96.00 | 74.04 | 144/95/55/6 | 1 |
+| AHA | qwen3-32b | 300 | 69.33 | 62.61 | 96.00 | 75.79 | 144/86/64/6 | 3 |
+| AHA | qwen3.5-35b-a3b | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 110/16/134/40 | 2 |
+| AHA | qwen3.5-122b-a10b | 300 | 85.00 | 83.44 | 87.33 | 85.34 | 131/26/124/19 | 0 |
+
+- empty verdict 按 metrics 口径计负类（同上方各节）。对照基准：gpt-5.1-instant AHA 86.33 / 85.30。
+- **与 §3 上方 0710/0711 旧批次同模型重跑后数值差异较大**：dense 侧 qwen3-8b Recall 61.33→36.00（FN 58→96）、qwen3-14b Recall 34.00→96.00（FN 99→6，方向反转，0711「FN 塌方」失效案例在 0713 不复现）；MoE 侧 qwen3.5-35b-a3b Acc 74.33→81.33（FP 42→16）、qwen3.5-122b-a10b Acc 82.67→85.00。旧批次表与分析暂保留待复核，scaling 曲线以本表 0713 数据为准。
+
 ## 4. Current Takeaways
 
 ### M4: AHA 反超基线
@@ -390,6 +405,11 @@ Notes:
 | AHA M4 kimi-k2.6 (full-swap 开源失效分析) | `output/0712/audit_sbd/kimi-k2.6_test_m4_audit_sbd_round1/20260712_000645/summary_report.txt` |
 | AHA M4 glm-5.1 (full-swap 开源失效分析) | `output/0712/audit_sbd/glm-5.1_test_m4_audit_sbd_round1/20260712_045214/summary_report.txt` |
 | AHA M4 glm-5.2 (full-swap 开源失效分析) | `output/0712/audit_sbd/glm-5.2_test_m4_audit_sbd_round1/20260712_073505/summary_report.txt` |
+| AHA M4 qwen3-8b (0713 scaling 批次) | `output/0713/audit_sbd/qwen3-8b_test_m4_audit_sbd_round1/20260713_180437/summary_report.txt` |
+| AHA M4 qwen3-14b (0713 scaling 批次) | `output/0713/audit_sbd/qwen3-14b_test_m4_audit_sbd_round1/20260713_150309/summary_report.txt` |
+| AHA M4 qwen3-32b (0713 scaling 批次) | `output/0713/audit_sbd/qwen3-32b_test_m4_audit_sbd_round1/20260713_150320/summary_report.txt` |
+| AHA M4 qwen3.5-35b-a3b (0713 scaling 批次) | `output/0713/audit_sbd/qwen3.5-35b-a3b_test_m4_audit_sbd_round1/20260713_211055/summary_report.txt` |
+| AHA M4 qwen3.5-122b-a10b (0713 scaling 批次) | `output/0713/audit_sbd/qwen3.5-122b-a10b_test_m4_audit_sbd_round1/20260713_180458/summary_report.txt` |
 | LLM-judge M4 qwen3-8b (开源失效分析对照) | `output/0711/llm_detector/test_m4/qwen3-8b/T0.0/none/run_20260711_105023/summary_report.txt` |
 | LLM-judge M4 deepseek-v4-flash (开源失效分析对照) | `output/0711/llm_detector/test_m4/deepseek-v4-flash/T0.0/none/run_20260711_160014/summary_report.txt` |
 | LLM-judge M4 deepseek-v4-pro (开源失效分析对照) | `output/0711/llm_detector/test_m4/deepseek-v4-pro/T0.0/none/run_20260711_161834/summary_report.txt` |
