@@ -24,14 +24,20 @@ AXIS = "#c3c2b7"
 
 
 def apply():
-    """Global rcParams: sans-serif font + surface color + minus-sign fix."""
+    """Global rcParams: sans-serif + surface + AAAI legibility (11pt bold, 300dpi)."""
     mpl.rcParams.update({
         "font.family": "sans-serif",
         "font.sans-serif": ["DejaVu Sans", "Helvetica", "Arial"],
+        "font.size": 11,
+        "font.weight": "bold",
+        "axes.labelweight": "bold",
         "axes.unicode_minus": False,
         "figure.facecolor": SURFACE,
         "axes.facecolor": SURFACE,
         "savefig.facecolor": SURFACE,
+        "savefig.dpi": 300,
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
     })
 
 

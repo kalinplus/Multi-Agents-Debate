@@ -42,13 +42,13 @@ def main():
                       edgecolor="none", label=name, zorder=3)
         for b, v in zip(bars, vals):
             ax.text(b.get_x() + b.get_width() / 2, v + 0.9, f"{v:.1f}",
-                    ha="center", va="bottom", fontsize=8, color=style.INK2, zorder=4)
+                    ha="center", va="bottom", color=style.INK2, zorder=4)
 
     ax.set_xticks(x)
-    ax.set_xticklabels(METRICS, color=style.INK2, fontsize=10)
+    ax.set_xticklabels(METRICS, color=style.INK2)
     ax.set_ylim(60, 100)
     ax.set_yticks([60, 70, 80, 90, 100])
-    ax.set_ylabel("Score (%)", color=style.INK2, fontsize=10)
+    ax.set_ylabel("Score (%)", color=style.INK2)
 
     trans = ax.get_yaxis_transform()
     y_break = 60.45
@@ -56,16 +56,13 @@ def main():
     # frameless legend, laid out above the axes (so it never overlaps bars)
     style.style_legend(
         ax, loc="lower center", bbox_to_anchor=(0.5, 1.0),
-        ncol=3, fontsize=9.5, handlelength=1.2, handletextpad=0.5,
+        ncol=3, handlelength=1.2, handletextpad=0.5,
         columnspacing=1.8,
     )
-    fig.suptitle("Defender-stage ablation",
-                 color=style.INK, fontsize=12.5, y=0.90)
-
-    fig.tight_layout(rect=[0, 0, 1, 0.90])
+    fig.tight_layout()
     out = "figures/m4_defender_ablation.png"
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    fig.savefig(out, dpi=200, bbox_inches="tight", facecolor=style.SURFACE)
+    fig.savefig(out, bbox_inches="tight", facecolor=style.SURFACE)
     plt.close(fig)
     print(f"[saved] {out}")
 

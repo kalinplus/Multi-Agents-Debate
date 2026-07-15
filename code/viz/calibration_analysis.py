@@ -154,8 +154,8 @@ def plot_run(samples, out_path, run_name):
         ax.set_ylim(bottom=0)
         ax.set_xlabel("confidence", color=INK2)
         ax.set_ylabel("density", color=INK2)
-        ax.set_title(f"{name} — confidence distribution", color=INK, fontsize=12)
-        style.style_legend(ax, fontsize=9)
+        ax.set_title(f"{name} — confidence distribution", color=INK)
+        style.style_legend(ax)
 
         # reliability
         ax2 = axes[ri, 1]
@@ -168,20 +168,20 @@ def plot_run(samples, out_path, run_name):
         for c, a, cnt in zip(centers[valid], accs[valid], counts[valid]):
             if cnt > 0:
                 va = "bottom" if a < 0.92 else "top"
-                ax2.text(c, a, str(cnt), ha="center", va=va, fontsize=7, color=INK2)
+                ax2.text(c, a, str(cnt), ha="center", va=va, color=INK2)
         ax2.plot([0, 1], [0, 1], color=GRID, ls="--", lw=1)
         ax2.set_xlim(0, 1)
         ax2.set_ylim(0, 1.03)
         ax2.set_xlabel("mean confidence (bin)", color=INK2)
         ax2.set_ylabel("empirical accuracy", color=INK2)
-        ax2.set_title(f"{name} — reliability (ECE={ece:.3f})", color=INK, fontsize=12)
+        ax2.set_title(f"{name} — reliability (ECE={ece:.3f})", color=INK)
 
     fig.suptitle(
         f"{run_name}\nn={n}  correct={n_corr}  wrong={n_wrong}  acc={n_corr / n:.3f}",
-        color=INK, fontsize=13,
+        color=INK,
     )
     fig.tight_layout(rect=[0, 0, 1, 0.95])
-    fig.savefig(out_path, dpi=130, bbox_inches="tight", facecolor=SURFACE)
+    fig.savefig(out_path, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
     return {
         "n": n, "correct": n_corr, "wrong": n_wrong,
@@ -204,19 +204,19 @@ def plot_delta_ece(rows, out_path):
     ax.barh(ypos, deltas, color=colors, alpha=0.85, edgecolor="none")
     ax.axvline(0, color=INK2, lw=1)
     ax.set_yticks(ypos)
-    ax.set_yticklabels(labels, color=INK2, fontsize=9)
+    ax.set_yticklabels(labels, color=INK2)
     ax.set_xlabel("ΔECE = Judge ECE − Auditor ECE  (positive = audit improves calibration)",
-                  color=INK2, fontsize=10)
+                  color=INK2)
     ax.set_title("Audit-SBD: calibration change Initial Judge → Auditor",
-                 color=INK, fontsize=12)
+                 color=INK)
     for y, d in zip(ypos, deltas):
         ax.text(d + (0.003 if d >= 0 else -0.003), y, f"{d:+.3f}",
-                va="center", ha="left" if d >= 0 else "right", fontsize=8, color=INK2)
+                va="center", ha="left" if d >= 0 else "right", color=INK2)
     style.style_axes(ax, ygrid=False)
     ax.xaxis.grid(True, color=style.GRID, lw=0.6)
     fig.tight_layout()
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    fig.savefig(out_path, dpi=130, bbox_inches="tight", facecolor=SURFACE)
+    fig.savefig(out_path, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
 
 

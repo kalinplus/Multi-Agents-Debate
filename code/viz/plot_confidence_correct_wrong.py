@@ -116,26 +116,24 @@ def main():
             ax.set_ylim(bottom=0)
             acc = n_c / (n_c + n_w) if (n_c + n_w) else float("nan")
             ax.text(0.97, 0.95, f"acc {acc:.2f}\n{n_c} ok · {n_w} err",
-                    transform=ax.transAxes, ha="right", va="top", fontsize=8,
+                    transform=ax.transAxes, ha="right", va="top",
                     color=INK2, bbox=dict(facecolor=SURFACE, edgecolor="none", alpha=0.8, pad=2))
             if ri == 0:
-                ax.set_title(dname, color=INK, fontsize=12, fontweight="bold", pad=8)
+                ax.set_title(dname, color=INK, fontweight="bold", pad=8)
             if ci == 0:
-                ax.set_ylabel(rname, color=INK, fontsize=11, fontweight="bold")
+                ax.set_ylabel(rname, color=INK, fontweight="bold")
             if ri == len(ROLES) - 1:
                 ax.set_xlabel("confidence", color=INK2)
 
     handles = [Patch(facecolor=C_CORRECT, label="correct", edgecolor="none"),
                Patch(facecolor=C_WRONG, label="wrong", edgecolor="none")]
     fig.legend(handles=handles, loc="upper center", ncol=2, frameon=False,
-               fontsize=10, bbox_to_anchor=(0.5, 0.93))
-    fig.suptitle("AHA: confidence distribution by correctness — Initial Judge vs Auditor",
-                 color=INK, fontsize=13, y=0.985)
+               bbox_to_anchor=(0.5, 0.93))
     fig.subplots_adjust(top=0.86, hspace=0.28, wspace=0.12)
 
     out = "figures/confidence_correct_wrong.png"
     os.makedirs("figures", exist_ok=True)
-    fig.savefig(out, dpi=150, bbox_inches="tight", facecolor=SURFACE)
+    fig.savefig(out, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
     print(f"[ok] {out}")
 

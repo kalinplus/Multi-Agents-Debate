@@ -133,7 +133,7 @@ def plot_reliability_grid(results):
             style.style_axes(ax)
             r = results.get(method, {}).get(ds)
             if not r:
-                ax.set_title(f"{method} · {ds}  (missing)", color=INK2, fontsize=11)
+                ax.set_title(f"{method} · {ds}  (missing)", color=INK2)
                 ax.set_xticks([]); ax.set_yticks([])
                 continue
             centers, accs, counts, ece = reliability(r["conf"], r["correct"], n_bins=N_BINS)
@@ -142,16 +142,14 @@ def plot_reliability_grid(results):
                    color=METHOD_COLORS[method], alpha=0.75, edgecolor="none")
             ax.plot([0, 1], [0, 1], color=GRID, ls="--", lw=1)
             ax.set_xlim(0, 1); ax.set_ylim(0, 1.03)
-            ax.set_xlabel("confidence (bin)", color=INK2, fontsize=9)
+            ax.set_xlabel("confidence (bin)", color=INK2)
             if ci == 0:
-                ax.set_ylabel(method, color=INK, fontsize=12)
-            ax.set_title(f"{ds}   ECE={ece:.3f}", color=INK, fontsize=11)
-    fig.suptitle("Calibration: LLM-judge vs AHA",
-                 color=INK, fontsize=13)
-    fig.tight_layout(rect=[0, 0, 1, 0.95])
+                ax.set_ylabel(method, color=INK)
+            ax.set_title(f"{ds}   ECE={ece:.3f}", color=INK)
+    fig.tight_layout()
     os.makedirs(FIG_DIR, exist_ok=True)
     out = os.path.join(FIG_DIR, "ece_reliability_grid.png")
-    fig.savefig(out, dpi=130, bbox_inches="tight", facecolor=SURFACE)
+    fig.savefig(out, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
     print(f"\n[grid] {out}")
 
@@ -173,17 +171,16 @@ def plot_compare_bar(results):
         for b in bars:
             ax.text(b.get_x() + b.get_width() / 2, b.get_height(),
                     f"{b.get_height():.3f}", ha="center", va="bottom",
-                    fontsize=9, color=INK2)
+                    color=INK2)
     ax.set_xticks(x)
     ax.set_xticklabels(DATASETS, color=INK2)
     ax.set_xlabel("")
-    ax.set_ylabel("ECE (lower = better calibrated)", color=INK2)
-    ax.set_title("ECE: LLM-judge vs AHA", color=INK, fontsize=12)
+    ax.set_ylabel("ECE", color=INK2)
     style.style_legend(ax)
     fig.tight_layout()
     os.makedirs(FIG_DIR, exist_ok=True)
     out = os.path.join(FIG_DIR, "ece_compare_bar.png")
-    fig.savefig(out, dpi=130, bbox_inches="tight", facecolor=SURFACE)
+    fig.savefig(out, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
     print(f"[bar]  {out}")
 

@@ -44,32 +44,32 @@ def main():
             marker="s", ms=7.0, markeredgecolor=style.SURFACE, markeredgewidth=1.0,
             label="F1", zorder=3)
 
-    # label ACC above its points, F1 below — keeps them legible where the lines cross
-    for xi, yi in zip(x, acc):
-        ax.text(xi, yi + 1.6, f"{yi:.1f}", ha="center", va="bottom",
-                fontsize=8.5, color=c_acc, zorder=4)
-    for xi, yi in zip(x, f1):
-        ax.text(xi, yi - 1.6, f"{yi:.1f}", ha="center", va="top",
-                fontsize=8.5, color=c_f1, zorder=4)
+    # label both series above their points; where the two points are close,
+    # lift the higher label so the numbers stay readable
+    for xi, ya, yf in zip(x, acc, f1):
+        close = abs(ya - yf) < 3.0
+        acc_hi = ya >= yf
+        for yi, c, is_hi in ((ya, c_acc, acc_hi), (yf, c_f1, not acc_hi)):
+            lift = 3.4 if (close and is_hi) else 1.6
+            ax.text(xi, yi + lift, f"{yi:.1f}", ha="center", va="bottom",
+                    color=c, zorder=4)
 
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, color=style.INK2, fontsize=9, rotation=20, ha="right")
+    ax.set_xticklabels(labels, color=style.INK2, rotation=20, ha="right")
     ax.set_ylim(40, 92)
     ax.set_yticks([40, 50, 60, 70, 80, 90])
-    ax.set_ylabel("Score (%)", color=style.INK2, fontsize=10)
+    ax.set_ylabel("Score (%)", color=style.INK2)
 
     style.style_legend(
         ax, loc="lower center", bbox_to_anchor=(0.5, 1.0),
-        ncol=2, fontsize=9.5, handlelength=1.6, handletextpad=0.6,
+        ncol=2, handlelength=1.6, handletextpad=0.6,
         columnspacing=1.8,
     )
-    fig.suptitle("Backbone scaling on M4 (AHA, 0713 batch)",
-                 color=style.INK, fontsize=12.5, y=0.90)
 
-    fig.tight_layout(rect=[0, 0, 1, 0.90])
-    out = "figures/backbone_scaling.png"
+    fig.tight_layout()
+    out = "figures/scaling_curve.png"
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    fig.savefig(out, dpi=200, bbox_inches="tight", facecolor=style.SURFACE)
+    fig.savefig(out, bbox_inches="tight", facecolor=style.SURFACE)
     plt.close(fig)
     print(f"[saved] {out}")
 
