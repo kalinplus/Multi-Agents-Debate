@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """Backbone scaling of AHA (Audit-SBD, full-swap) on M4.
 
-Line chart of ACC and F1 across five Qwen backbones in ascending size
-(dense 8B/14B/32B + MoE 35B-A3B / 122B-A10B), all 300 samples, 0713 batch.
+Line chart of ACC and F1 across six Qwen backbones in ascending size
+(dense 8B/14B/32B + MoE 35B-A3B / 122B-A10B / 397B-A17B), all 300 samples.
+8B-122B are the 0713 batch; 397B-A17B is a 0717 rerun (same config).
 Source: docs/_main-experiment-results.md §3 "Backbone Scaling (0713 统一批次)".
 
 Run:
@@ -23,6 +24,7 @@ BACKBONES = [
     ("Qwen3-32B",         69.33, 75.79),   # qwen3-32b         (dense)
     ("Qwen3.5-35B-A3B",   81.33, 79.71),   # qwen3.5-35b-a3b   (MoE)
     ("Qwen3.5-122B-A10B", 85.00, 85.34),   # qwen3.5-122b-a10b (MoE)
+    ("Qwen3.5-397B-A17B", 83.33, 81.88),   # qwen3.5-397b-a17b (MoE, 0717 rerun)
 ]
 
 

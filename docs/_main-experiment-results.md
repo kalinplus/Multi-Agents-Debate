@@ -186,29 +186,11 @@ Notes:
 - **gpt-4.1-mini 作 Auditor 意外接近默认**（Acc 86.00 / F1 84.89，FP 10 与默认相同），说明 Auditor 角色的模型敏感度低于 Judge。
 - **Auditor 消融的 F1 极差（85.30 vs 81.99）远小于 Judge 消融（85.30 vs 78.26）**，验证了前文的结论：Auditor 模型强度有影响但小于 Judge，审计框架本身的结构增益（Challenger/Defender 辩论 → Auditor 裁决）比单角色的模型选择更关键。
 
-### Open-Source Backbone Ablation
-
-固定 M4 / 300 samples，把 AHA 的全部四个角色（Judge + Challenger + Defender + Auditor）一起换成同一家开源模型（`-m` 即全角色，未单独指定 `--judge-model` / `--auditor-model`），考察 AHA 迁移到非 GPT 骨干上的表现。三个 Qwen3.5 MoE 规格（35B-A3B / 122B-A10B / 397B-A17B，激活参数递增）：
-
-| 方法 | 骨干(全角色) | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN | 备注 |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| AHA | qwen3.5-35b-a3b | 300 | 74.33 | 73.25 | 76.67 | 74.92 | 115/42/108/35 | 8 empty |
-| AHA | qwen3.5-122b-a10b | 300 | 82.67 | 78.16 | 90.67 | 83.95 | 136/38/112/14 | 无异常 |
-| AHA | qwen3.5-397b-a17b | 300 | 71.33 | 70.25 | 74.00 | 72.08 | 111/47/103/39 | 1 empty |
-
-注：empty verdict 按 metrics 口径计负类（同 §3 主表）。对照本方法在 GPT 上的基准 gpt-5.1-instant AHA = 86.33 / 85.30。
-
-**模型范围**：当前重点为本地可部署的 Qwen 骨干（≤122B：35B-A3B / 122B-A10B，dense qwen3-8b / 14b / 32b，见下节）。**397B-A17B 超出本地部署规模，仅作 scaling 参考、暂非重点**。
-
-- **AHA 迁移到开源骨干仍有效**：122B 达到 Acc 82.67 / F1 83.95，接近 gpt-5.1-instant 的 AHA（86.33 / 85.30）；35B 74.33、397B 71.33 略低但仍处于可用区间。说明 AHA 不绑定特定闭源模型，换到开源骨干上也能保持不错的效果。
-- **并非模型越强效果越好（倒 U 形）**：三档呈 74.33 → 82.67 → 71.33，**最强的 397B 反而最差**（Precision 也最低 70.25）。这与前文 Judge / Auditor 消融的结论一致——更强的模型在审计框架里并不更优（gpt-5.4 作 Auditor 过度保守、F1 反低于默认 instant），**结构增益胜过单角色强度**。该「更强≠更好」的非单调性在跨家族（GPT → Qwen）开源模型上同样成立。
-- **结论**：AHA 可迁移到开源骨干，中等规格（122B）已接近 GPT 水平；骨干 scaling 非单调，最强的 397B 并非最优，再次印证审计框架的收益来自结构而非堆模型。
-
 ### Open-Source Backbone Audit-Failure Analysis (FN-driven)
 
 > 记录日期 2026-07-12。扩大开源骨干覆盖（0711–0712 批次：Qwen3 dense / DeepSeek-V4 / Kimi-K2 / GLM-5），发现 AHA 在多数「先进」开源模型上**显著失效**，失效模式高度一致：**FN 飙升、Recall 塌方**。
 >
-> **模型范围**：当前重点 = 本地可部署 Qwen（≤122B），即表内 qwen3-8b / qwen3-14b（+ 上节 35b / 122b，qwen3-32b 待跑）；**deepseek / kimi / glm 为远程旗舰，仅作记录、暂非重点**。本节为诊断记录，**是否写入论文正文待讨论**（见末尾）。
+> **模型范围**：当前重点 = 本地可部署 Qwen（≤122B），即表内 qwen3-8b / qwen3-14b（+ §3 Backbone Scaling 的 35b / 122b / 397b MoE、32b dense）；**deepseek / kimi / glm 为远程旗舰，仅作记录、暂非重点**。本节为诊断记录，**是否写入论文正文待讨论**（见末尾）。
 
 固定 M4 / 300 samples、全角色同骨干（full-swap AHA），并与同骨干单次 LLM-judge 对照（ΔAcc = AHA − LLM-judge）：
 
@@ -223,7 +205,7 @@ Notes:
 | glm-5.1 | 远程 | 53.67 | 35.33 / 97 | 43.27 | 83.67 | 71.33 | −30.00 |
 | glm-5.2 | 远程 | 63.00 | 46.00 / 81 | 55.42 | 81.67 | 65.33 | −18.67 |
 
-对照基准：gpt-5.1-instant AHA 86.33 vs LLM-judge 80.67（**+5.66**），claude-sonnet-4.5 作 Judge 时 AHA 85.67（§3）。qwen3-14b 无同骨干 LLM-judge run（标 —）。qwen3.5-397b-a17b 另有一次 0711 重跑 Acc 68.67（0710 run 71.33，两次相近，temp-0 复现性约 ±2.7pt），其 FP/FN 基本均衡（47/47）非 FN 主导，故不列入本失效表。
+对照基准：gpt-5.1-instant AHA 86.33 vs LLM-judge 80.67（**+5.66**），claude-sonnet-4.5 作 Judge 时 AHA 85.67（§3）。qwen3-14b 无同骨干 LLM-judge run（标 —）。
 
 **范围**：「本地 ✓」= 当前重点（qwen3-8b / 14b，FN 58 / 99）；「远程」= deepseek / kimi / glm，仅记录、暂非重点。FN 塌方在两类上都出现，**本地侧以 qwen3-14b 最严重（FN 99 / Recall 34）**，是 v2 prompt 改动（见下）的首要验证对象。
 
@@ -231,13 +213,13 @@ Notes:
 - **机制假设：Auditor 被 Challenger 说服后轻易翻转立场**。AHA 的 Challenger 专门「反驳初始判断」；当 Initial Judge 判 AI 时 Challenger 主张 HUMAN。这些开源模型的 Auditor 在 Defender 反驳面前稳不住，倾向采纳 Challenger 的 HUMAN 立场，把正确的 AI 初判翻成 HUMAN → FN。GPT 与 Claude 作 Auditor 时则更「稳得住」（gpt-5.4 甚至过度保守到不愿被说服，见 §3 Auditor 消融，方向相反）。即**审计框架有效的前提是 Auditor 能抵抗 Challenger**，而这些开源模型缺乏该特性。
 - **反差：同骨干单次 LLM-judge 仍正常**。这批模型单次判断 Acc 普遍 74–84%（kimi-k2.6 84.00 / glm-5.1 83.67 / glm-5.2 81.67 / kimi-k2.5 83.00），Recall 也健康（65–97%）。说明**模型本身具备检测能力，是多步审计循环把它弄坏的**——这是方法×模型的交互失效，而非模型能力不足。ΔAcc 一列：除 qwen3-8b 持平（+1.00）外，AHA 全部跑输同骨干 LLM-judge，kimi/glm 尤其惨烈（−18 ~ −38）。
 - **例外：deepseek-v4-flash 是 FP 主导（相反方向）**。其 verdict 偏 AI（191:109）、FP 84，Auditor 反而过度采纳 AI 立场——同一框架在不同模型上的偏移方向并不一致，但都导致 AHA 弱于单次判断。
-- **与 §3「Open-Source Backbone Ablation」(0710 Qwen3.5 MoE) 的关系**：0710 批次（35b/122b/397b）AHA 相对正常（71–83%），是开源骨干里的「好」样本；0711–0712 显示这只是**部分家族**的现象，kimi/glm/qwen3-dense 等先进模型上 AHA 反而拖累检测。两批合看，AHA 的可迁移性是**模型相关**的，并非普遍成立。
+- **与 §3「Backbone Scaling」的关系**：Qwen3.5 MoE（35b/122b/397b，81–85%）相对正常，是开源骨干里的「好」样本；但 0711–0712 扩到 kimi/glm/qwen3-dense 等先进模型后 AHA 反而拖累检测。两批合看，AHA 的可迁移性是**模型相关**的，并非普遍成立。
 
 **⚠️ 是否呈现待讨论**：本节揭示 AHA 在主流开源模型（尤其 Kimi/GLM）上失效，与论文「AHA 可迁移、审计增益稳定」的主张存在张力。三种处理：(1) 不纳入正文，仅作内部诊断（解释为何主实验锁定 GPT/Claude）；(2) 纳入但限定 scope——明确 AHA 适用于「Auditor 能抵抗 Challenger 的模型」，开源模型失效作为 method limitation 讨论；(3) 作为 model-selection criterion / future work（AHA 需 stance-stable 的 Auditor）。
 
 ### Backbone Scaling (0713 统一批次)
 
-固定 M4 / 300 samples、全角色同骨干（full-swap AHA），5 个 Qwen 规格按参数量排序（dense 8B/14B/32B + MoE 35B-A3B / 122B-A10B），同批次同配置跑出、口径一致，用作 backbone scaling 曲线原材料。
+固定 M4 / 300 samples、全角色同骨干（full-swap AHA），6 个 Qwen 规格按参数量排序（dense 8B/14B/32B + MoE 35B-A3B / 122B-A10B / 397B-A17B）。其中 8B–122B 为 0713 同批次同配置跑出，397B-A17B 为 0717 单独补跑（同配置），用作 backbone scaling 曲线原材料。
 
 | 方法 | 骨干(全角色) | N | Acc | Precision | Recall | F1 | TP/FP/TN/FN | empty |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -246,9 +228,11 @@ Notes:
 | AHA | qwen3-32b | 300 | 69.33 | 62.61 | 96.00 | 75.79 | 144/86/64/6 | 3 |
 | AHA | qwen3.5-35b-a3b | 300 | 81.33 | 87.30 | 73.33 | 79.71 | 110/16/134/40 | 2 |
 | AHA | qwen3.5-122b-a10b | 300 | 85.00 | 83.44 | 87.33 | 85.34 | 131/26/124/19 | 0 |
+| AHA | qwen3.5-397b-a17b | 300 | 83.33 | 89.68 | 75.33 | 81.88 | 113/13/137/37 | 3 |
 
 - empty verdict 按 metrics 口径计负类（同上方各节）。对照基准：gpt-5.1-instant AHA 86.33 / 85.30。
-- **与 §3 上方 0710/0711 旧批次同模型重跑后数值差异较大**：dense 侧 qwen3-8b Recall 61.33→36.00（FN 58→96）、qwen3-14b Recall 34.00→96.00（FN 99→6，方向反转，0711「FN 塌方」失效案例在 0713 不复现）；MoE 侧 qwen3.5-35b-a3b Acc 74.33→81.33（FP 42→16）、qwen3.5-122b-a10b Acc 82.67→85.00。旧批次表与分析暂保留待复核，scaling 曲线以本表 0713 数据为准。
+- **dense 侧与 §3「Audit-Failure Analysis」0711 批次差异较大**：qwen3-8b Recall 61.33→36.00（FN 58→96）、qwen3-14b Recall 34.00→96.00（FN 99→6，方向反转，0711「FN 塌方」失效案例在 0713 不复现），dense 侧两批口径不一、待复核。
+- **0710 旧批次（35B/122B/397B full-swap ablation）因 prompt 缺陷已整体剔除**；MoE 侧以本表为准，397B-A17B 为 0717 单独补跑（同配置），Acc 83.33 / F1 81.88 略低于 122B-A10B（85.00），「最强非最优、结构增益胜过堆模型」结论不变。
 
 ## 4. Current Takeaways
 
@@ -393,10 +377,6 @@ Notes:
 | AHA DetectRL instant (human + ai-only 合并) | `output/0618/audit_sbd/openai/gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260618_160517/summary_report.txt` |
 | AHA M4 no-Defender ablation | `output/0618/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_no_defender_round1/20260618_164729/summary_report.txt` |
 | AHA RAID no-Defender ablation | `output/0619/audit_sbd/openai/gpt-5.1-instant_test_raid_audit_sbd_no_defender_round1/20260619_101915/summary_report.txt` |
-| AHA M4 qwen3.5-35b-a3b (full-swap 开源骨干消融) | `output/0710/audit_sbd/qwen3.5-35b-a3b_test_m4_audit_sbd_round1/20260710_214150/summary_report.txt` |
-| AHA M4 qwen3.5-122b-a10b (full-swap 开源骨干消融) | `output/0710/audit_sbd/qwen3.5-122b-a10b_test_m4_audit_sbd_round1/20260710_215728/summary_report.txt` |
-| AHA M4 qwen3.5-397b-a17b (full-swap 开源骨干消融) | `output/0710/audit_sbd/qwen3.5-397b-a17b_test_m4_audit_sbd_round1/20260710_225207/summary_report.txt` |
-| AHA M4 qwen3.5-397b-a17b 0711 重跑 (full-swap) | `output/0711/audit_sbd/qwen3.5-397b-a17b_test_m4_audit_sbd_round1/20260711_012122/summary_report.txt` |
 | AHA M4 qwen3-8b (full-swap 开源失效分析) | `output/0711/audit_sbd/qwen3-8b_test_m4_audit_sbd_round1/20260711_105803/summary_report.txt` |
 | AHA M4 qwen3-14b (full-swap 开源失效分析) | `output/0711/audit_sbd/qwen3-14b_test_m4_audit_sbd_round1/20260711_115840/summary_report.txt` |
 | AHA M4 deepseek-v4-flash (full-swap 开源失效分析) | `output/0711/audit_sbd/deepseek-v4-flash_test_m4_audit_sbd_round1/20260711_160126/summary_report.txt` |
@@ -410,6 +390,7 @@ Notes:
 | AHA M4 qwen3-32b (0713 scaling 批次) | `output/0713/audit_sbd/qwen3-32b_test_m4_audit_sbd_round1/20260713_150320/summary_report.txt` |
 | AHA M4 qwen3.5-35b-a3b (0713 scaling 批次) | `output/0713/audit_sbd/qwen3.5-35b-a3b_test_m4_audit_sbd_round1/20260713_211055/summary_report.txt` |
 | AHA M4 qwen3.5-122b-a10b (0713 scaling 批次) | `output/0713/audit_sbd/qwen3.5-122b-a10b_test_m4_audit_sbd_round1/20260713_180458/summary_report.txt` |
+| AHA M4 qwen3.5-397b-a17b (0717 scaling 补跑) | `output/0717/audit_sbd/qwen3.5-397b-a17b_test_m4_audit_sbd_round1/20260717_121640/summary_report.txt` |
 | LLM-judge M4 qwen3-8b (开源失效分析对照) | `output/0711/llm_detector/test_m4/qwen3-8b/T0.0/none/run_20260711_105023/summary_report.txt` |
 | LLM-judge M4 deepseek-v4-flash (开源失效分析对照) | `output/0711/llm_detector/test_m4/deepseek-v4-flash/T0.0/none/run_20260711_160014/summary_report.txt` |
 | LLM-judge M4 deepseek-v4-pro (开源失效分析对照) | `output/0711/llm_detector/test_m4/deepseek-v4-pro/T0.0/none/run_20260711_161834/summary_report.txt` |

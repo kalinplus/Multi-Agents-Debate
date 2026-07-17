@@ -497,13 +497,13 @@ class DetectionDebate:
             print("[WARN] Auditor JSON parsing failed")
             result = {
                 "accept_initial": True,
-                "verdict": initial_result.get("verdict", ""),
+                "verdict": initial_result.get("verdict") or "",
                 "confidence": initial_result.get("confidence", 0.0),
                 "reason": "parse_error; fallback_to_initial",
             }
 
         self.save_file["accept_initial"] = result.get("accept_initial", False)
-        self.save_file["verdict"] = result.get("verdict", "")
+        self.save_file["verdict"] = result.get("verdict") or ""
         self.save_file["confidence"] = result.get("confidence", 0.0)
         self.save_file["Reason"] = result.get("reason", "")
         self.save_file["audit_reason"] = result.get("reason", "")

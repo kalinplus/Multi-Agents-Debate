@@ -44,7 +44,7 @@ def generate_report(metrics, verdict_counts, args, timestamp, save_file_dir):
         "",
         "Verdict Distribution:",
     ]
-    for v, c in sorted(verdict_counts.items()):
+    for v, c in sorted(verdict_counts.items(), key=lambda kv: str(kv[0])):
         label_v = v if v else "(empty)"
         report_lines.append(f"  {label_v}: {c}")
     report_lines += [
