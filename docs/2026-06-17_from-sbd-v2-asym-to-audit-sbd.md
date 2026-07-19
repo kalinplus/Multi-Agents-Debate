@@ -14,9 +14,9 @@
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | SBD-v2-asym | gpt-5.1-instant | M4 | 300 | 82.33 | 81.00 | 92.92 | 70.00 | 79.85 | 8 | 15 | 31 (10.3%) |
 | SBD-v2-asym | gpt-5.1-instant | RAID | 300 | 75.67 | 72.33 | 77.70 | 72.00 | 74.74 | 31 | 18 | 64 (21.3%) |
-| LLM-judge | gpt-5.1-instant | RAID | 300 | 78.67 | 78.67 | 84.50 | 72.67 | 78.14 | 15 | - | - |
+| LLM-judge | gpt-5.1-instant | RAID | 300 | 79.67 | 78.67 | 84.50 | 72.67 | 78.14 | 15 | - | - |
 
-- SBD-v2-asym on RAID **严格口径 Acc 72.33%**，低于 LLM-judge 的 78.67%。
+- SBD-v2-asym on RAID **严格口径 Acc 72.33%**，低于 LLM-judge 的 79.67%。
 - 净亏损：与 LLM-judge 对齐后，SBD 错而基线对 25 个，基线错而 SBD 对 15 个，净亏 10 个。
 - 错误集中在 **FP**（把人类文本判成 AI），且 report accuracy 被异常 verdict 白捡了 10 个 TN，虚高到 75.67%。
 
@@ -91,10 +91,10 @@ RAID 上超过一半的 FP 来自早停样本：Moderator 在 Opening 后就认�
 | SBD-v2-asym | gpt-5.1-instant | M4 | 300 | 82.33 | 92.92 | 70.00 | 79.85 | 8 | - |
 | SBD-v2-asym | gpt-5.1-instant | RAID | 300 | 75.67 | 77.70 | 72.00 | 74.74 | 31 | - |
 | LLM-judge | gpt-5.1-instant | M4 | 300 | 80.67 | 88.33 | 70.67 | 78.52 | - |
-| LLM-judge | gpt-5.1-instant | RAID | 300 | 78.67 | 84.50 | 72.67 | 78.14 | 15 | - |
+| LLM-judge | gpt-5.1-instant | RAID | 300 | 79.67 | 84.50 | 72.67 | 78.14 | 15 | - |
 
 - **M4**：Audit-SBD Acc 87.00 / F1 85.50，超过 SBD-v2-asym（Acc 82.33 / F1 79.85）和 LLM-judge（Acc 80.67 / F1 78.52）。
-- **RAID**：Audit-SBD Acc 81.00 / F1 79.27，超过 SBD-v2-asym（Acc 75.67 / F1 74.74），也超过 LLM-judge（Acc 78.67 / F1 78.14）。FP 从 SBD-v2-asym 的 31 降到 16，说明审计机制确实抑制了 homoglyph 等伪影被过早放大。
+- **RAID**：Audit-SBD Acc 81.00 / F1 79.27，超过 SBD-v2-asym（Acc 75.67 / F1 74.74），也超过 LLM-judge（Acc 79.67 / F1 78.14）。FP 从 SBD-v2-asym 的 31 降到 16，说明审计机制确实抑制了 homoglyph 等伪影被过早放大。
 
 ## 7. 关键结论
 

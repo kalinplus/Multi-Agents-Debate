@@ -105,7 +105,7 @@ RAID 上早停率高了一倍，且早停组 fp=16，占了全部 31 个 fp 的 
 
 ### 5.1 换 thinking 模型做辩论（最推荐）
 
-- 单模型已证明 `gpt-5.1-thinking` 在 RAID 上远强于 instant（acc 81.67% vs 78.67%，P 94.39% vs 84.50%）。
+- 单模型已证明 `gpt-5.1-thinking` 在 RAID 上远强于 instant（acc 81.67% vs 79.67%，P 94.39% vs 84.50%）。
 - 若换 thinking 后 debate 反超基线，说明问题主要是 instant 模型能力不够；若 still 差，则证明架构问题更根本。
 - 实现：改 `scripts/debate4detect_sbd_v2_asym.sh` 顶部 `MODEL=openai/gpt-5.1-thinking`。
 

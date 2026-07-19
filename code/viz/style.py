@@ -2,7 +2,7 @@
 
 Every figure imports from here so colors / fonts / axes / legend stay
 consistent across the paper. Palette is the CVD-validated dataviz set
-on the light surface (#fcfcfb); categorical hues are assigned in the
+on the light surface (#ffffff); categorical hues are assigned in the
 fixed slot order below, never cycled.
 """
 import matplotlib as mpl
@@ -16,7 +16,7 @@ PALETTE = {
     "red":    "#e34948",  # slot 6
     "orange": "#f28e2b",  # slot 7
 }
-SURFACE = "#fcfcfb"
+SURFACE = "#ffffff"
 INK  = "#0b0b0b"
 INK2 = "#52514e"
 GRID = "#e1e0d9"

@@ -28,6 +28,7 @@
   `trim` / `clip` / `viewport` 二次裁剪。
 
 ## 颜色与可辨识性
+- **背景统一纯白**（`#ffffff`）：图、坐标轴、`savefig.facecolor` 均为纯白，禁止用其它底色或透明。
 - 彩色需对比度 ≥ 4.5:1（WCAG 2.0），且**转灰度后仍可区分**。
 - `style.py` 的 PALETTE 已按固定 slot 分配；新增系列沿用既有 slot 顺序，不要随意引入新色。
 - CMYK：matplotlib 直接产出 RGB，终稿若需 CMYK 在图像工具里转换。
@@ -41,6 +42,6 @@
 - [ ] 调用 `style.apply()` + `style.style_axes()` + `style.style_legend()`，配色沿用 PALETTE
 
 ## style.py 现状
-已覆盖：sans-serif 字体族、surface 配色、去 top/right spine、无边框 legend、CVD 验证调色板。
+已覆盖：sans-serif 字体族、**纯白背景**（`SURFACE=#ffffff`）、去 top/right spine、无边框 legend、CVD 验证调色板。
 **已统一设置**：`font.size=11`、`font.weight=bold`、`axes.labelweight=bold`、
-`savefig.dpi=300`、`pdf.fonttype=42`。
+`savefig.dpi=300`、`pdf.fonttype=42`、`figure/axes/savefig.facecolor=#ffffff`。

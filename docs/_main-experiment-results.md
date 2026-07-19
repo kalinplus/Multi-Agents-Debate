@@ -22,12 +22,12 @@ AHA 历史上先后用过三版 audit prompt，仅 challenger / defender / audit
 
 ## 1. Baseline Context
 
-LLM-judge / CoT / Self-Refine / Fast-DetectGPT 与 AHA prompt 版本无关，沿用 archived 旧表数据。
+LLM-judge / CoT / Self-Refine / Fast-DetectGPT 与 AHA prompt 版本无关，沿用 archived 旧表数据。注：LLM-judge RAID Acc 按 predict-human 口径修正为 79.67（archived 的 78.67 取自 summary_report 的 strict 行，与该行 P/R/F1 不自洽）；其余三集两口径同值或已用 predict-human。
 
 | 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 |
 |---|---|---:|---:|---:|---:|---:|---:|
 | LLM-judge | gpt-5.1-instant | M4 | 300 | 80.67 | 88.33 | 70.67 | 78.52 |
-| LLM-judge | gpt-5.1-instant | RAID | 300 | 78.67 | 84.50 | 72.67 | 78.14 |
+| LLM-judge | gpt-5.1-instant | RAID | 300 | 79.67 | 84.50 | 72.67 | 78.14 |
 | LLM-judge | gpt-5.1-instant | DetectRL | 300 | 87.33 | 93.08 | 80.67 | 86.43 |
 | LLM-judge | gpt-5.1-instant | CReD | 300 | 82.67 | 99.00 | 66.00 | 79.20 |
 | CoT (medium) | gpt-5.1-instant | M4 | 300 | 83.33 | 90.32 | 74.67 | 81.75 |
@@ -75,7 +75,7 @@ Fast-DetectGPT（本地 falcon-7b，不调 LLM-judge，概率阈值二分，阈�
 | AHA | gpt-5.1-instant | DetectRL | 300 | 88.67 | 89.19 | 88.00 | 88.59 | 132/16/134/18 | 0 |
 
 - 四数据集 **empty verdict 均为 0**（新 prompt + 单次 300 run，最干净的口径；DetectRL 不再是旧表的 human+ai-only 合并版）。
-- 相对基线：CReD（+7.00 Acc vs LLM-judge 82.67）、DetectRL（+1.34）、RAID（+3.66）反超 LLM-judge；M4（84.00）略低于 CoT-medium（83.33 基本持平）但 Recall 74.67 偏低。
+- 相对基线：CReD（+7.00 Acc vs LLM-judge 82.67）、DetectRL（+1.34）、RAID（+2.66）反超 LLM-judge；M4（84.00）略低于 CoT-medium（83.33 基本持平）但 Recall 74.67 偏低。
 - 相对 archived 旧表标准 prompt：CReD（86.67→89.67）/ DetectRL（88.00→88.67）/ RAID（81.33→82.33）均升，M4（86.33→84.00）略降——新 prompt 整体抬 Recall。
 
 ### 3.2 Defender Stage Ablation（new prompt, 4 数据集）
@@ -175,6 +175,38 @@ Fast-DetectGPT（本地 falcon-7b，不调 LLM-judge，概率阈值二分，阈�
 - **与 §3.3 Initial Judge Ablation 对照（关键差异）**：gpt-4.1-mini 作 **Judge 塌方（78.00）**，但作 **Auditor 反而略好（84.67）**——auditor 复用了前三步的强证据，弱模型只做最终裁决也能 hold 住；而 Judge 是第一手判断，弱模型直接决定基调。
 - **Auditor 强度的收益被前三步稀释**：作 Judge 时 gpt-5.4 / claude 比默认高 +6.67 / +5.33，作 Auditor 时只高 +1.67 / +3.00。说明第一手 Judge 的模型强度影响更大（定基调），Auditor 主要做修正，幅度有限。
 - replay run 的 `auditor_model_name` 已由 `run_config.json` 持久化（与非 replay 的 §3.3 j=.../a=... run 不同，后者仅目录名编码）；gpt-4.1-mini replay 含 1 `UNABLE_TO_COMPLY` + 1 `UNDETERMINED`，按口径一律计 human。
+
+### 3.6 AHA Revision Analysis（AHA vs LLM-judge，new prompt）
+
+把 AHA 最终 verdict 与同骨干（gpt-5.1-instant）LLM-judge 初判逐样本对齐，分解四类翻转（C=correct / W=wrong vs true label；X→Y 表示 LLM-judge 判 X、AHA 改判 Y），量化 AHA 对 LLM-judge 的修正。
+
+**Flip counts：**
+
+| 数据集 | N | C→C | C→W | W→C | W→W | net | LLM-acc | AHA-acc |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M4 | 300 | 228 | 14 | 24 | 34 | +10 | 80.67 | 84.00 |
+| RAID | 300 | 230 | 9 | 17 | 44 | +8 | 79.67 | 82.33 |
+| DetectRL | 300 | 248 | 14 | 18 | 20 | +4 | 87.33 | 88.67 |
+| CReD | 300 | 232 | 16 | 37 | 15 | +21 | 82.67 | 89.67 |
+
+**Revision rates：**
+
+| 数据集 | Correction | Preservation | Rev Precision | Rev Coverage |
+|---|---:|---:|---:|---:|
+| M4 | 41.4 | 94.2 | 63.2 | 12.7 |
+| RAID | 27.9 | 96.2 | 65.4 | 8.7 |
+| DetectRL | 47.4 | 94.7 | 56.2 | 10.7 |
+| CReD | 71.2 | 93.5 | 69.8 | 17.7 |
+
+- **Correction** = N(W→C) / (N(W→C)+N(W→W)) —— of LLM-judge errors, AHA fixed
+- **Preservation** = N(C→C) / (N(C→C)+N(C→W)) —— of LLM-judge corrects, AHA kept
+- **Rev Precision** = N(W→C) / (N(W→C)+N(C→W)) —— of AHA flips, fraction correct
+- **Rev Coverage** = (N(W→C)+N(C→W)) / N —— fraction of samples AHA flipped
+
+- **net 全为正（+4 ~ +21）**：四数据集 AHA 均净改善 LLM-judge 初判；**CReD 收益最大**（net +21，Correction 71.2% / Coverage 17.7% 均最高），**DetectRL 最小**（+4，LLM-judge 本已 87.33 高位、修正空间小）。
+- **Preservation 全 ≥93.5%**：AHA 几乎不把 LLM-judge 判对的翻错（C→W 仅 9–16）。
+- **Rev Precision 中等（56–70%）**：AHA 实际翻转的样本里 30–44% 是把对的翻错（C→W），Revision 非无损；DetectRL（56.2）/ M4（63.2）的 C→W 占翻转比偏高。
+- **RAID 口径已与主表统一**：原 AHA-acc 82.67 来自 `revision_rates.py` 的 `AHA_FIX`（把 ai114 的 `HUMAN_WRITTEN` 手改 TP）；新 prompt run 里 ai114 已是明确的错判 `HUMAN_WRITTEN`（非旧 run 的 refusal），人工救回理由不成立，已删除 `AHA_FIX` 回到 raw 82.33 = §3.1。LLM-judge 侧四集均用 predict-human 口径（`UNCERTAIN`→human），与 §1 / summary_report metrics 块一致（§1 RAID LLM-judge Acc 亦由 strict 的 78.67 修正为 79.67）。
 
 ## 4. RAID Attack Results (new prompt)
 

@@ -21,12 +21,11 @@ auditable; rates are the headline because C->C dominates raw counts.
 口径 (matches docs/_main-experiment-results.md):
   - verdict -> pred: AI_GENERATED -> ai, HUMAN_WRITTEN -> human, anything else
     (UNCERTAIN / UNDETERMINABLE / empty) -> predict-human (non-ai). LLM-judge
-    side has 9 such cases; AHA side 0-1.
-  - AHA RAID ai114 (true=ai) refusal -> UNDETERMINABLE is hand-corrected to TP
-    (AI_GENERATED) per archived main doc Section 3 备注; per-sample JSON untouched.
-    See AHA_FIX (新 0717 run 该样本仍为 refusal，AHA_FIX 沿用). Under this 口径
-    LLM-judge / AHA accuracies (new-prompt AHA, 0717) are (M4 80.67/84.00,
-    RAID 79.67/82.67, DetectRL 87.33/88.67, CReD 82.67/89.67).
+    side has ~9 such cases; AHA side 0.
+  - raw verdicts, no hand-correction (per-sample JSON untouched). Under this
+    口径 LLM-judge / AHA accuracies (new-prompt AHA, 0717) are (M4 80.67/84.00,
+    RAID 79.67/82.33, DetectRL 87.33/88.67, CReD 82.67/89.67), matching
+    §1 / §3.1 of the main doc.
 
 Run (cwd = repo root):
     conda run -n d2d python code/viz/revision_rates.py
@@ -51,10 +50,6 @@ AHA_RUNS = {
     "DetectRL": ["output/0717/audit_sbd/openai_gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260717_152324"],
     "CReD":     ["output/0717/audit_sbd/openai_gpt-5.1-instant_test_cred_audit_sbd_round1/20260717_162349"],
 }
-
-# Per main doc Section 3: RAID ai114 (true=ai) Auditor refusal -> UNDETERMINABLE
-# is hand-counted as a correct AI verdict (TP). Keyed by (bench, label, idx).
-AHA_FIX = {("RAID", "ai", 114): "AI_GENERATED"}
 
 BENCH_ORDER = ["M4", "RAID", "DetectRL", "CReD"]
 
@@ -109,8 +104,6 @@ def flip_counts(name):
         lab = k[0]
         lv = llm[k]["v"]
         av = aha[k]["v"]
-        if (name, *k) in AHA_FIX:
-            av = AHA_FIX[(name, *k)]
         lp, ap = verdict_pred(lv), verdict_pred(av)
         iok = (lp == "ai") if lab == "ai" else (lp != "ai")
         fok = (ap == "ai") if lab == "ai" else (ap != "ai")

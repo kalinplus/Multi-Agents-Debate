@@ -10,7 +10,7 @@
 | 方法 | 模型 | 数据集 | N | Acc | Precision | Recall | F1 | ECE |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | LLM-judge | gpt-5.1-instant | M4 | 300 | 80.67 | 88.33 | 70.67 | 78.52 | 0.059 |
-| LLM-judge | gpt-5.1-instant | RAID | 300 | 78.67 | 84.50 | 72.67 | 78.14 | 0.063 |
+| LLM-judge | gpt-5.1-instant | RAID | 300 | 79.67 | 84.50 | 72.67 | 78.14 | 0.063 |
 | LLM-judge | gpt-5.1-instant | DetectRL | 300 | 87.33 | 93.08 | 80.67 | 86.43 | 0.091 |
 | LLM-judge | gpt-5.1-instant | CReD | 300 | 82.67 | 99.00 | 66.00 | 79.20 | 0.173 |
 
