@@ -9,7 +9,7 @@ are kept inline; the plot draws the 4-dataset mean. AHA rows use the new prompt:
   - AHA (with):       §3.1 main AHA table (new prompt)
 
 Run:
-    conda run -n d2d python code/viz/plot_m4_defender_ablation.py
+    conda run -n d2d python code/viz/plot_defender_ablation.py
 """
 import os
 import numpy as np
@@ -74,7 +74,7 @@ def main():
         columnspacing=1.8,
     )
     fig.tight_layout()
-    out = "figures/m4_defender_ablation.png"
+    out = "figures/defender_ablation.png"
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fig.savefig(out, bbox_inches="tight", facecolor=style.SURFACE)
     plt.close(fig)
