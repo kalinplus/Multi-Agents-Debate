@@ -23,9 +23,10 @@ auditable; rates are the headline because C->C dominates raw counts.
     (UNCERTAIN / UNDETERMINABLE / empty) -> predict-human (non-ai). LLM-judge
     side has 9 such cases; AHA side 0-1.
   - AHA RAID ai114 (true=ai) refusal -> UNDETERMINABLE is hand-corrected to TP
-    (AI_GENERATED) per main doc Section 3 备注; per-sample JSON untouched. See
-    AHA_FIX. Under this 口径 LLM-judge / AHA accuracies reproduce the main
-    table (M4 80.67/86.33, RAID 79.67/81.33, DetectRL 87.33/88.00, CReD 82.67/86.67).
+    (AI_GENERATED) per archived main doc Section 3 备注; per-sample JSON untouched.
+    See AHA_FIX (新 0717 run 该样本仍为 refusal，AHA_FIX 沿用). Under this 口径
+    LLM-judge / AHA accuracies (new-prompt AHA, 0717) are (M4 80.67/84.00,
+    RAID 79.67/82.67, DetectRL 87.33/88.67, CReD 82.67/89.67).
 
 Run (cwd = repo root):
     conda run -n d2d python code/viz/revision_rates.py
@@ -43,14 +44,12 @@ LLM_RUNS = {
     "CReD": "output/0618/llm_detector/test_cred/openai/gpt-5.1-instant/T0.0/none/run_20260618_160754",
 }
 
-# AHA (Audit-SBD) runs (per-sample in samples/{label}{idx}.json).
-# DetectRL = human run (interrupted ai half) + ai-only rerun; ai-only overwrites.
+# AHA (Audit-SBD) runs, new prompt (0717), per-sample in samples/{label}{idx}.json.
 AHA_RUNS = {
-    "M4":   ["output/0627/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_round1/20260627_091914"],
-    "RAID": ["output/0617/audit_sbd/openai/gpt-5.1-instant_test_raid_audit_sbd_round1/20260617_103803"],
-    "DetectRL": ["output/0618/audit_sbd/openai/gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260618_160517",
-                 "output/0618/audit_sbd/openai/gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1_ai-only/20260618_203338"],
-    "CReD": ["output/0618/audit_sbd/openai/gpt-5.1-instant_test_cred_audit_sbd_round1/20260618_163857"],
+    "M4":       ["output/0717/audit_sbd/openai_gpt-5.1-instant_test_m4_audit_sbd_round1/20260717_101904"],
+    "RAID":     ["output/0717/audit_sbd/openai_gpt-5.1-instant_test_raid_audit_sbd_round1/20260717_121507"],
+    "DetectRL": ["output/0717/audit_sbd/openai_gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260717_152324"],
+    "CReD":     ["output/0717/audit_sbd/openai_gpt-5.1-instant_test_cred_audit_sbd_round1/20260717_162349"],
 }
 
 # Per main doc Section 3: RAID ai114 (true=ai) Auditor refusal -> UNDETERMINABLE

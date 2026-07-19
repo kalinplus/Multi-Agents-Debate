@@ -1,10 +1,12 @@
 #!/usr/bin/env python
-"""Backbone scaling of AHA (Audit-SBD, full-swap) on M4.
+"""Backbone scaling of AHA (Audit-SBD, full-swap) across four datasets.
 
-Line chart of ACC and F1 across six Qwen backbones in ascending size
-(dense 8B/14B/32B + MoE 35B-A3B / 122B-A10B / 397B-A17B), all 300 samples.
-8B-122B are the 0713 batch; 397B-A17B is a 0717 rerun (same config).
-Source: docs/_main-experiment-results.md §3 "Backbone Scaling (0713 统一批次)".
+Line chart of ACC and F1, each the mean over M4 / RAID / CReD / DetectRL
+(N=300 each), across six Qwen backbones in ascending size (dense 8B/14B/32B +
+MoE 35B-A3B / 122B-A10B / 397B-A17B). Per-dataset values are kept inline below;
+the plot draws the 4-dataset mean of each metric.
+8B/14B/32B/35B (M4) are the 0713 batch; the rest are 0717/0718 (same new-prompt config).
+Source: docs/_main-experiment-results.md §3.4 Backbone Scaling.
 
 Run:
     conda run -n d2d python code/viz/plot_backbone_scaling.py
@@ -17,14 +19,16 @@ import matplotlib.pyplot as plt
 
 import style  # same-dir module (script dir is on sys.path[0])
 
-# (x-tick label, ACC, F1) — ascending backbone size, M4 / 300 samples, 0713 batch
+# Per-dataset ACC / F1 (N=300 each, new prompt), column order: M4, RAID, CReD, DetectRL.
+# The plot draws the 4-dataset mean of each metric.
 BACKBONES = [
-    ("Qwen3-8B",          57.33, 45.76),   # qwen3-8b          (dense)
-    ("Qwen3-14B",         66.33, 74.04),   # qwen3-14b         (dense)
-    ("Qwen3-32B",         69.33, 75.79),   # qwen3-32b         (dense)
-    ("Qwen3.5-35B-A3B",   81.33, 79.71),   # qwen3.5-35b-a3b   (MoE)
-    ("Qwen3.5-122B-A10B", 85.00, 85.34),   # qwen3.5-122b-a10b (MoE)
-    ("Qwen3.5-397B-A17B", 83.33, 81.88),   # qwen3.5-397b-a17b (MoE, 0717 rerun)
+    # (label,                 ACC (M4, RAID, CReD, DetectRL),   F1  (M4, RAID, CReD, DetectRL))
+    ("Qwen3-8B",              (57.33, 63.33, 50.00, 68.33),    (45.76, 53.39,  1.32, 57.01)),   # dense
+    ("Qwen3-14B",             (66.33, 59.33, 70.00, 63.67),    (74.04, 68.06, 72.73, 71.83)),   # dense
+    ("Qwen3-32B",             (69.33, 61.67, 68.33, 71.00),    (75.79, 69.50, 75.83, 77.04)),   # dense
+    ("Qwen3.5-35B-A3B",       (81.33, 71.67, 89.67, 82.33),    (79.71, 67.18, 88.81, 79.38)),   # MoE
+    ("Qwen3.5-122B-A10B",     (85.00, 73.67, 90.00, 80.33),    (85.34, 75.08, 90.74, 80.40)),   # MoE
+    ("Qwen3.5-397B-A17B",     (83.33, 77.33, 89.33, 86.33),    (81.88, 74.63, 88.73, 85.09)),   # MoE (0717 rerun)
 ]
 
 
@@ -34,8 +38,8 @@ def main():
     style.style_axes(ax)
 
     labels = [b[0] for b in BACKBONES]
-    acc = np.array([b[1] for b in BACKBONES])
-    f1 = np.array([b[2] for b in BACKBONES])
+    acc = np.array([np.mean(b[1]) for b in BACKBONES])
+    f1 = np.array([np.mean(b[2]) for b in BACKBONES])
     x = np.arange(len(labels))
 
     c_acc, c_f1 = style.PALETTE["blue"], style.PALETTE["orange"]
@@ -58,7 +62,7 @@ def main():
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels, color=style.INK2, rotation=20, ha="right")
-    ax.set_ylim(40, 92)
+    ax.set_ylim(35, 92)
     ax.set_yticks([40, 50, 60, 70, 80, 90])
     ax.set_ylabel("Score (%)", color=style.INK2)
 

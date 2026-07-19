@@ -39,10 +39,10 @@ JUDGE_RUNS = {
     "CReD":     "output/0618/llm_detector/test_cred/openai/gpt-5.1-instant/T0.0/none/run_20260618_160754",
 }
 AHA_RUNS = {
-    "M4":       "output/0627/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_round1/20260627_091914",
-    "RAID":     "output/0617/audit_sbd/openai/gpt-5.1-instant_test_raid_audit_sbd_round1/20260617_103803",
-    "CReD":     "output/0618/audit_sbd/openai/gpt-5.1-instant_test_cred_audit_sbd_round1/20260618_163857",
-    "DetectRL": "output/0618/audit_sbd/openai/gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260618_160517",
+    "M4":       "output/0717/audit_sbd/openai_gpt-5.1-instant_test_m4_audit_sbd_round1/20260717_101904",
+    "RAID":     "output/0717/audit_sbd/openai_gpt-5.1-instant_test_raid_audit_sbd_round1/20260717_121507",
+    "CReD":     "output/0717/audit_sbd/openai_gpt-5.1-instant_test_cred_audit_sbd_round1/20260717_162349",
+    "DetectRL": "output/0717/audit_sbd/openai_gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260717_152324",
 }
 
 METHODS = [("LLM-judge", JUDGE_RUNS, "judge"), ("AHA", AHA_RUNS, "aha")]
