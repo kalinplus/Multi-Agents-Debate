@@ -30,10 +30,10 @@ AUDITOR_MODELS=(
 # run_config.json).
 # These should be SAME-source runs (all three first steps from $MODEL);
 REPLAY_SRCS=(
-    "output/0627/audit_sbd/openai/gpt-5.1-instant_test_m4_audit_sbd_round1/20260627_091914"
-    # "output/0626/audit_sbd/openai/gpt-5.1-instant_test_raid_audit_sbd_round1/20260626_145744"
-    # "output/0618/audit_sbd/openai/gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260618_160517"
-    # "output/0618/audit_sbd/openai/gpt-5.1-instant_test_cred_audit_sbd_round1/20260618_163857"
+    "output/0717/audit_sbd/openai_gpt-5.1-instant_test_m4_audit_sbd_round1/20260717_101904"
+    # "output/0717/audit_sbd/openai_gpt-5.1-instant_test_raid_audit_sbd_round1/20260717_121507"
+    # "output/0717/audit_sbd/openai_gpt-5.1-instant_test_cred_audit_sbd_round1/20260717_162349"
+    # "output/0717/audit_sbd/openai_gpt-5.1-instant_test_detectrl_multillm_audit_sbd_round1/20260717_152324"
 )
 
 # REASONING_EFFORT: none / minimal / low / medium / high (empty = model default)
