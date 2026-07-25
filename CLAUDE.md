@@ -86,6 +86,7 @@ conda run -n d2d python code/debate4detect.py \
 | `--attack-type` | For `test_raid_attacks` / `text_attack` datasets |
 | `--judge-model` | Audit-SBD only: model for Initial Judge (default: same as `-m`) |
 | `--auditor-model` | Audit-SBD only: model for Auditor (default: same as `-m`) |
+| `--init-judge-plain` | Audit-SBD only: Initial Judge uses the LLM-judge baseline prompt (theory=`none` — single user prompt, no system meta_prompt) |
 
 ### Where the scripts are
 

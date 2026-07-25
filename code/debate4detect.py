@@ -32,6 +32,7 @@ from dataloader import DataLoader
 from utils.agent import Agent, resolve_credentials
 from utils.utils import compute_metrics, generate_report
 from utils.extract_json import extract_json
+from baselines.llm_detector.prompts import THEORY_PROMPTS
 
 
 NAME_LIST = [
@@ -82,7 +83,8 @@ class DetectionDebate:
             attack_type: str = None,
             judge_model_name: str = None,
             auditor_model_name: str = None,
-            cd_rounds: int = 1
+            cd_rounds: int = 1,
+            init_judge_plain: bool = False
         ) -> None:
         self.model_name = model_name
         self.judge_model_name = judge_model_name or model_name
@@ -103,6 +105,7 @@ class DetectionDebate:
         self.mod_unified = mod_unified
         self.audit_no_defender = audit_no_defender
         self.attack_type = attack_type
+        self.init_judge_plain = init_judge_plain
 
         now = datetime.now()
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
@@ -256,7 +259,8 @@ class DetectionDebate:
             self.defender = self.players[2]
             self.auditor = self.players[3]
 
-        self.initial_judge.set_meta_prompt(self.save_file["initial_meta_prompt"])
+        if not self.init_judge_plain:
+            self.initial_judge.set_meta_prompt(self.save_file["initial_meta_prompt"])
         self.challenger.set_meta_prompt(self.save_file["challenger_meta_prompt"])
         if not self.audit_no_defender:
             self.defender.set_meta_prompt(self.save_file["defender_meta_prompt"])
@@ -392,7 +396,14 @@ class DetectionDebate:
         """Run the initial single-model judgment."""
         print(f"===== Audit-SBD Initial Judge =====\n")
 
-        self.initial_judge.add_event(self.save_file["initial_prompt"])
+        # init_judge_plain: match LLM-judge baseline (theory="none") — single user prompt, no system message.
+        if self.init_judge_plain:
+            init_prompt = THEORY_PROMPTS["none"].format(text=self.save_file["source_text"])
+            if self.attack_type:
+                init_prompt = ATTACK_PERTURBATION_NOTICE + init_prompt
+        else:
+            init_prompt = self.save_file["initial_prompt"]
+        self.initial_judge.add_event(init_prompt)
         response = self.initial_judge.ask()
         self.initial_judge.add_memory(response)
 
@@ -840,6 +851,7 @@ def parse_args():
     parser.add_argument("--judge-model", type=str, default=None, help="Model for Initial Judge in Audit-SBD (default: same as --model-name)")
     parser.add_argument("--auditor-model", type=str, default=None, help="Model for Auditor in Audit-SBD (default: same as --model-name)")
     parser.add_argument("--cd-rounds", type=int, default=1, help="Number of challenge-defend rounds in Audit-SBD (default: 1)")
+    parser.add_argument("--init-judge-plain", action="store_true", default=False, help="Audit-SBD Initial Judge uses the LLM-judge baseline prompt (theory='none': single user prompt, no system meta_prompt)")
     parser.add_argument("--theory", type=str, default="none",
                         choices=["none", "polished"],
                         help="Detection prompt variant (currently only audit-sbd honors 'polished')")
@@ -973,6 +985,7 @@ if __name__ == "__main__":
     run_config['judge_model_name'] = args.judge_model
     run_config['auditor_model_name'] = args.auditor_model
     run_config['cd_rounds'] = args.cd_rounds
+    run_config['init_judge_plain'] = args.init_judge_plain
     run_config_path = os.path.join(save_file_dir, "run_config.json")
     with open(run_config_path, 'w') as f:
         json.dump(run_config, f, ensure_ascii=False, indent=4)
@@ -1000,7 +1013,7 @@ if __name__ == "__main__":
         # NOTE: wrap per-sample init+run so one failure (e.g. transient API error)
         # does not abort the whole dataset; the failed sample is recorded and skipped.
         try:
-            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender, attack_type=args.attack_type, judge_model_name=args.judge_model, auditor_model_name=args.auditor_model, cd_rounds=args.cd_rounds)
+            debate = DetectionDebate(model_name=args.model_name, num_players=3, openai_api_key=openai_api_key, prompts=sample_config, temperature=args.temperature, sleep_time=0, base_url=base_url, max_round=args.max_round, reasoning_effort=args.reasoning_effort, sbd_mode=args.sbd, sbd_v2_mode=args.sbd_v2, sbd_v2_asym_mode=args.sbd_v2_asym, audit_sbd_mode=args.audit_sbd, asym_swap_order=args.asym_swap, mod_unified=args.mod_unified, audit_no_defender=args.audit_no_defender, attack_type=args.attack_type, judge_model_name=args.judge_model, auditor_model_name=args.auditor_model, cd_rounds=args.cd_rounds, init_judge_plain=args.init_judge_plain)
 
             if args.audit_sbd:
                 debate.run_audit_sbd()
