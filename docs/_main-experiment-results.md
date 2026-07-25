@@ -336,6 +336,6 @@ LLM-judge / CoT / Self-Refine / Fast-DetectGPT / SBD-v2-asym 的 run 路径见 `
 新 prompt 下尚未覆盖、暂用 archived 旧表或留空的项：
 
 1. **RAID attack synonym** — 新 prompt（`3e15cca0`）下未跑，所有 synonym AHA run 均为旧 prompt。需补跑 `test_raid_attacks_synonym`。
-2. **Confidence Calibration（Judge → Auditor）** — 衍生分析，需 `code/calibration_analysis.py` 基于新 prompt run 重算；旧 prompt 结果见 archived §7。
+2. **Confidence Calibration（Judge → Auditor）** — 衍生分析，需基于新 prompt run 重算；旧 prompt 结果见 archived §7。
 3. **Revision Structure（LLM-Judge → AHA）** — 衍生分析，需 `code/viz/revision_rates.py` 基于新 prompt run 重算；旧 prompt 结果见 archived §3。
 4. **Fix abnormal verdict reporting** — 沿用 archived §8 TODO：empty / UNCERTAIN / 异常 verdict 当前一律按 human 预测计，可能虚高 Acc。

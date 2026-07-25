@@ -28,7 +28,6 @@ import matplotlib.pyplot as plt
 
 import style
 from style import PALETTE, SURFACE, INK, INK2, GRID
-from calibration_analysis import reliability, VERDICT_MAP
 
 DATASETS = ["M4", "RAID", "DetectRL", "CReD"]
 
@@ -49,6 +48,8 @@ METHODS = [("LLM-judge", JUDGE_RUNS, "judge"), ("AHA", AHA_RUNS, "aha")]
 METHOD_COLORS = {"LLM-judge": PALETTE["blue"], "AHA": PALETTE["orange"]}
 FIG_DIR = "figures"
 N_BINS = 20  # ECE bin count on [0,1]
+
+VERDICT_MAP = {"AI_GENERATED": "ai", "HUMAN_WRITTEN": "human"}
 
 
 def load_aha(run_dir):
@@ -89,6 +90,30 @@ def load_judge(run_dir):
 
 
 LOADERS = {"judge": load_judge, "aha": load_aha}
+
+
+def reliability(conf, correct, n_bins=10):
+    conf = np.asarray(conf, float)
+    correct = np.asarray(correct, bool)
+    edges = np.linspace(0.0, 1.0, n_bins + 1)
+    centers, accs, counts = [], [], []
+    for i in range(n_bins):
+        hi = edges[i + 1] + 1e-9 if i == n_bins - 1 else edges[i + 1]
+        m = (conf >= edges[i]) & (conf < hi)
+        centers.append((edges[i] + edges[i + 1]) / 2)
+        if m.sum() > 0:
+            accs.append(correct[m].mean())
+            counts.append(int(m.sum()))
+        else:
+            accs.append(np.nan)
+            counts.append(0)
+    bins = np.clip(np.digitize(conf, edges) - 1, 0, n_bins - 1)
+    ece = 0.0
+    for i in range(n_bins):
+        m = bins == i
+        if m.sum() > 0:
+            ece += (m.sum() / len(conf)) * abs(correct[m].mean() - conf[m].mean())
+    return np.array(centers), np.array(accs), np.array(counts), ece
 
 
 def compute_all():

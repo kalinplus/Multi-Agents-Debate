@@ -79,6 +79,17 @@ class LLMDetector:
         if not text or not text.strip():
             raise ValueError("Input text cannot be empty")
 
+        # aha_init: meta prompt mirrors AHA Initial Judge (config4detect_audit_sbd.json:
+        # initial_meta_prompt), with the source text embedded in the system message.
+        if self.theory == "aha_init":
+            meta = ("You are an expert AI text detector. Your task is to judge whether a text "
+                    "is AI-generated or human-written using careful, text-grounded analysis. "
+                    "Consider both stylistic evidence and alternative explanations for visible "
+                    f'artifacts. The text under evaluation is:\n"""{text}"""')
+            if self.attack_notice:
+                meta = ATTACK_PERTURBATION_NOTICE + meta
+            self.agent.set_meta_prompt(meta)
+
         prompt = self._build_prompt(text)
 
         response = self.agent.query(
@@ -136,7 +147,7 @@ class LLMDetector:
             print(f"[WARNING] Invalid confidence value, defaulting to 0.5")
             confidence = 0.5
 
-        reasoning = json_data.get("reasoning", "")
+        reasoning = json_data.get("reasoning") or json_data.get("analysis") or ""
 
         return {
             "verdict": verdict,
@@ -512,7 +523,7 @@ def parse_args():
     parser.add_argument("--sleep", "-s", type=float, default=1.0,
                        help="Sleep time between API calls")
     parser.add_argument("--theory", type=str, default="none",
-                       choices=["none", "none_few-shot", "cot", "4class", "polished"],
+                       choices=list(THEORY_PROMPTS.keys()),
                        help="Detection prompt variant")
     parser.add_argument("--reasoning-effort", type=str, default=None,
                        choices=["none", "low", "medium", "high"],

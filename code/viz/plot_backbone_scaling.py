@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Backbone scaling of AHA (Audit-SBD, full-swap) across four datasets.
 
-Line chart of ACC and F1, each the mean over M4 / RAID / CReD / DetectRL
+Line chart of Accuracy and F1, each the mean over M4 / RAID / CReD / DetectRL
 (N=300 each), across six Qwen backbones in ascending size (dense 8B/14B/32B +
 MoE 35B-A3B / 122B-A10B / 397B-A17B). Per-dataset values are kept inline below;
 the plot draws the 4-dataset mean of each metric.
@@ -19,10 +19,10 @@ import matplotlib.pyplot as plt
 
 import style  # same-dir module (script dir is on sys.path[0])
 
-# Per-dataset ACC / F1 (N=300 each, new prompt), column order: M4, RAID, CReD, DetectRL.
+# Per-dataset Accuracy / F1 (N=300 each, new prompt), column order: M4, RAID, CReD, DetectRL.
 # The plot draws the 4-dataset mean of each metric.
 BACKBONES = [
-    # (label,                 ACC (M4, RAID, CReD, DetectRL),   F1  (M4, RAID, CReD, DetectRL))
+    # (label,                 Accuracy (M4, RAID, CReD, DetectRL),   F1  (M4, RAID, CReD, DetectRL))
     ("Qwen3-8B",              (57.33, 63.33, 50.00, 68.33),    (45.76, 53.39,  1.32, 57.01)),   # dense
     ("Qwen3-14B",             (66.33, 59.33, 70.00, 63.67),    (74.04, 68.06, 72.73, 71.83)),   # dense
     ("Qwen3-32B",             (69.33, 61.67, 68.33, 71.00),    (75.79, 69.50, 75.83, 77.04)),   # dense
@@ -45,7 +45,7 @@ def main():
     c_acc, c_f1 = style.PALETTE["blue"], style.PALETTE["orange"]
     ax.plot(x, acc, color=c_acc, lw=2.0,
             marker="o", ms=7.5, markeredgecolor=style.SURFACE, markeredgewidth=1.0,
-            label="ACC", zorder=3)
+            label="Accuracy", zorder=3)
     ax.plot(x, f1, color=c_f1, lw=2.0,
             marker="s", ms=7.0, markeredgecolor=style.SURFACE, markeredgewidth=1.0,
             label="F1", zorder=3)

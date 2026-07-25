@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Defender-stage ablation (mean over 4 datasets): LLM Judge vs AHA w/o Defender vs AHA.
 
-Grouped bar chart of ACC / Precision / Recall / F1, each the mean over
+Grouped bar chart of Accuracy / Precision / Recall / F1, each the mean over
 M4 / RAID / CReD / DetectRL (gpt-5.1-instant, N=300 each). Per-dataset values
 are kept inline; the plot draws the 4-dataset mean. AHA rows use the new prompt:
   - LLM Judge:        docs/_main-experiment-results.md §1
@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 
 import style  # same-dir module (script dir is on sys.path[0])
 
-# Per-dataset [ACC, Precision, Recall, F1] (gpt-5.1-instant, N=300 each).
+# Per-dataset [Accuracy, Precision, Recall, F1] (gpt-5.1-instant, N=300 each).
 # Column order: M4, RAID, CReD, DetectRL. The plot draws the 4-dataset mean.
 DATASETS = ("M4", "RAID", "CReD", "DetectRL")
 METHODS = [
@@ -37,7 +37,7 @@ METHODS = [
                                     [89.67, 90.48, 88.67, 89.56],   # CReD
                                     [88.67, 89.19, 88.00, 88.59]]), # DetectRL
 ]
-METRICS = ["ACC", "Precision", "Recall", "F1"]
+METRICS = ["Accuracy", "Precision", "Recall", "F1"]
 
 
 def main():

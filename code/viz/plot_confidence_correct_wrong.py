@@ -8,8 +8,7 @@ confidence is higher on correct calls than on wrong ones — and whether the
 Auditor separates them more cleanly than the Initial Judge.
 
 Correctness is per-role here (Judge -> initial_verdict, Auditor -> final
-verdict), unlike calibration_analysis which scores both against the final
-verdict.
+verdict).
 
 Run from repo root:
     conda run -n d2d python code/viz/plot_confidence_correct_wrong.py

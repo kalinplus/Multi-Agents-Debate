@@ -55,6 +55,16 @@ Analyze the following text and determine whether it is AI-generated or human-wri
 Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "reasoning": "Brief explanation citing key evidence"}}
 """
 
+# Aligned 1:1 with AHA (Audit-SBD) Initial Judge (config4detect_audit_sbd.json:
+# initial_prompt + initial_meta_prompt wired in detector.py) -> baseline == AHA single-shot InitJudge.
+_TEMPLATE_AHA_INIT = """\
+Analyze the following text and determine whether it is AI-generated or human-written.
+
+Text:
+\"\"\"{text}\"\"\"
+
+Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRITTEN", "confidence": 0.0 to 1.0, "analysis": "Briefly describe 2-3 specific textual features as evidence and explain your analysis about the text"}}"""
+
 _TEMPLATE_FEW_SHOT = """\
 {examples}
 
@@ -110,6 +120,7 @@ Respond ONLY with a valid JSON object: {{"verdict": "AI_GENERATED" or "HUMAN_WRI
 
 THEORY_PROMPTS = {
     "none": _TEMPLATE,
+    "aha_init": _TEMPLATE_AHA_INIT,
     "none_few-shot": _TEMPLATE_FEW_SHOT.replace("{examples}", _EXAMPLES),
     "cot": _TEMPLATE_COT,
     "4class": _TEMPLATE_4CLASS,

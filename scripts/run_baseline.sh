@@ -19,13 +19,15 @@ MAX_SAMPLES=-1
 # CoT modes (mutually exclusive; leave both empty for plain zero-shot):
 #   CoT-A (reasoning-effort): REASONING_EFFORT=medium  -> instant only accepts "medium" (low/high rejected); trace in result['thinking']
 #   CoT-B (prompt-CoT)       : THEORY=cot              -> visible step-by-step reasoning; trace in result['raw_response']
-REASONING_EFFORT="low"
-THEORY=""
+REASONING_EFFORT=""
+# aha_init: prompt aligned 1:1 with AHA (Audit-SBD) Initial Judge -> baseline == AHA's
+# single-shot InitJudge, used as the revision anchor. Use "none" for the plain zero-shot baseline.
+THEORY="aha_init"
 
 # METHODS: "llm_detector" (zero-shot LLM / CoT via thinking model) | "self_refine" (Self-Refine) 
 METHODS=("llm_detector")
 # DATASETS=("test_m4" "test_raid" "test_detectrl_multillm" "test_cred" "test_apt" "test_imbd")
-DATASETS=("test_m4")
+DATASETS=("test_cred")
 
 # Custom
 for model in "${MODELS[@]}"; do
