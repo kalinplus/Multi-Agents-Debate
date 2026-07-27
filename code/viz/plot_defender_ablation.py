@@ -24,7 +24,7 @@ import style  # same-dir module (script dir is on sys.path[0])
 DATASETS = ("M4", "RAID", "CReD", "DetectRL")
 METHODS = [
     # (label, palette slot, [metric per dataset] in DATASETS order)
-    ("LLM Judge",        "blue",   [[80.67, 88.33, 70.67, 78.52],   # M4
+    ("Initial Judge",        "blue",   [[80.67, 88.33, 70.67, 78.52],   # M4
                                     [79.67, 84.50, 72.67, 78.14],   # RAID
                                     [82.67, 99.00, 66.00, 79.20],   # CReD
                                     [87.33, 93.08, 80.67, 86.43]]), # DetectRL
