@@ -145,8 +145,8 @@ def main():
           f"{'Rev Precision':>15}{'Rev Coverage':>14}")
     for b in BENCH_ORDER:
         r = rates(counts[b])
-        print(f"{b:<10}{r['correction'] * 100:>11.1f}%{r['preservation'] * 100:>13.1f}%"
-              f"{r['rev_precision'] * 100:>14.1f}%{r['rev_coverage'] * 100:>13.1f}%")
+        print(f"{b:<10}{r['correction'] * 100:>11.2f}%{r['preservation'] * 100:>13.2f}%"
+              f"{r['rev_precision'] * 100:>14.2f}%{r['rev_coverage'] * 100:>13.2f}%")
 
     print("\nCorrection    = N(W->C) / (N(W->C)+N(W->W))  -- of LLM-judge errors, AHA fixed")
     print("Preservation  = N(C->C) / (N(C->C)+N(C->W))  -- of LLM-judge corrects, AHA kept")

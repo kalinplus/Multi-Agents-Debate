@@ -294,6 +294,9 @@ class DetectionDebate:
         current_time = now.strftime("%Y-%m-%d_%H:%M:%S")
 
         self.save_file['end_time'] = current_time
+        # Per-agent API token usage (prompt/completion/total); captures the
+        # hidden reasoning tokens that the saved text omits.
+        self.save_file['usage'] = {ag.name: ag.total_usage for ag in self.players}
         json_str = json.dumps(self.save_file, ensure_ascii=False, indent=4)
         with open(save_path, 'w') as f:
             f.write(json_str)

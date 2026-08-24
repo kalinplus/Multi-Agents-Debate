@@ -46,6 +46,11 @@ class Agent:
         self.base_url = base_url
         self.reasoning_effort = reasoning_effort
         self.last_thinking = None
+        # Per-call API usage (prompt/completion/total tokens) and running sum.
+        # Populated from response['usage']; lets callers account inference cost
+        # including the hidden reasoning tokens that are absent from saved text.
+        self.last_usage = None
+        self.total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
 
     @backoff.on_exception(backoff.expo, (RateLimitError, APIError, ServiceUnavailableError, APIConnectionError), max_tries=3, on_backoff=lambda details: print(f"[DEBUG] {details.get('exception', '')}") if DEBUG else None)
     def query(self, messages: "list[dict]", max_tokens: int, api_key: str, temperature: float, base_url: str=None) -> str:
@@ -109,6 +114,12 @@ class Agent:
                 message = response['choices'][0]['message']
                 self.last_thinking = message.get('reasoning_content') or message.get('reasoning') or None
                 gen = message['content']
+                usage = response.get("usage")
+                if usage:
+                    self.last_usage = usage
+                    self.total_usage["prompt_tokens"] += usage.get("prompt_tokens", 0)
+                    self.total_usage["completion_tokens"] += usage.get("completion_tokens", 0)
+                    self.total_usage["total_tokens"] += usage.get("total_tokens", 0)
             if DEBUG:
                 print(f"[DEBUG] {self.name} API response ({len(gen)} chars): {gen[:200]}")
             return gen

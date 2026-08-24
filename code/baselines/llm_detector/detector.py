@@ -79,6 +79,10 @@ class LLMDetector:
         if not text or not text.strip():
             raise ValueError("Input text cannot be empty")
 
+        # The agent instance is reused across the whole dataset; reset its running
+        # usage total so result['usage'] reflects THIS sample, not a cumulative sum.
+        self.agent.total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+
         # aha_init: meta prompt mirrors AHA Initial Judge (config4detect_audit_sbd.json:
         # initial_meta_prompt), with the source text embedded in the system message.
         if self.theory == "aha_init":
@@ -111,6 +115,7 @@ class LLMDetector:
         result['temperature'] = self.temperature
         result['reasoning_effort'] = self.reasoning_effort
         result['true_label'] = label
+        result['usage'] = self.agent.total_usage
 
         if output_path:
             self._save_result(result, text, output_path)
@@ -203,6 +208,7 @@ class LLMDetector:
             "temperature": result["temperature"],
             "reasoning_effort": result.get("reasoning_effort"),
             "thinking": result.get("thinking"),
+            "usage": result.get("usage"),
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
         }
 

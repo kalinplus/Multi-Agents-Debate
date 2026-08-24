@@ -72,6 +72,11 @@ class SelfRefineDetector(BaseDetector):
         if not text or not text.strip():
             raise ValueError("Input text cannot be empty")
 
+        # proposer/critic are reused across the whole dataset; reset their running
+        # usage totals so result['usage'] reflects THIS sample, not a cumulative sum.
+        for _ag in (self.proposer, self.critic):
+            _ag.total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+
         transcript = []
 
         # Step 1: initial judgment
@@ -127,6 +132,8 @@ class SelfRefineDetector(BaseDetector):
             "transcript": transcript,
             "input_text": text,
             "judge_raw_response": raw_refined,
+            "usage": {k: self.proposer.total_usage.get(k, 0) + self.critic.total_usage.get(k, 0)
+                      for k in ("prompt_tokens", "completion_tokens", "total_tokens")},
         }
 
         if output_path:
